@@ -1,0 +1,27 @@
+-- 院校库表
+CREATE TABLE IF NOT EXISTS `school` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `name` varchar(200) NOT NULL DEFAULT '' COMMENT '院校名',
+  `en_name` varchar(200) NOT NULL DEFAULT '' COMMENT '英文名',
+  `country_id` int(11) NOT NULL DEFAULT 0 COMMENT '所属国家',
+  `logo` varchar(500) NOT NULL DEFAULT '' COMMENT '校徽',
+  `banner_image` varchar(500) NOT NULL DEFAULT '' COMMENT 'Banner',
+  `description` text COMMENT '简介',
+  `ranking` varchar(100) NOT NULL DEFAULT '' COMMENT '排名',
+  `school_type` varchar(50) NOT NULL DEFAULT '' COMMENT '类型(综合/理工/艺术等)',
+  `website` varchar(300) NOT NULL DEFAULT '' COMMENT '官网链接',
+  `features` text COMMENT '特色优势',
+  `tuition_range` varchar(100) NOT NULL DEFAULT '' COMMENT '学费范围',
+  `student_count` varchar(50) NOT NULL DEFAULT '' COMMENT '在校人数',
+  `accommodation` text COMMENT '住宿信息',
+  `is_recommend` tinyint(1) NOT NULL DEFAULT 0 COMMENT '是否推荐',
+  `sort` int(11) NOT NULL DEFAULT 0 COMMENT '排序',
+  `status` tinyint(1) NOT NULL DEFAULT 1 COMMENT '状态 0禁用 1启用',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_country` (`country_id`),
+  KEY `idx_status` (`status`),
+  KEY `idx_sort` (`sort`),
+  KEY `idx_recommend` (`is_recommend`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='院校库';

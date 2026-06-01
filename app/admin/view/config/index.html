@@ -1,0 +1,840 @@
+{extend name="iframe_layout" /}
+
+{block name="title"}系统配置{/block}
+
+{block name="style"}
+<style>
+.config-layout {
+    background: var(--color-bg-container);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+    display: grid;
+    grid-template-columns: 210px 1fr;
+    min-height: 520px;
+    overflow: hidden;
+}
+.config-sidebar {
+    border-right: 1px solid var(--color-border-light);
+    padding: 8px 0;
+    background: var(--color-bg-hover);
+}
+.config-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 20px;
+    color: var(--color-text-secondary);
+    text-decoration: none;
+    border: none;
+    background: none;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    font-size: 13.5px;
+    font-family: var(--font);
+    font-weight: 500;
+    transition: all var(--transition);
+    border-left: 3px solid transparent;
+}
+.config-nav-item i { font-size: 16px; }
+.config-nav-item:hover {
+    color: var(--color-primary);
+    background: var(--color-primary-bg);
+}
+.config-nav-item.active {
+    color: var(--color-primary);
+    background: var(--color-primary-bg);
+    border-left-color: var(--color-primary);
+}
+.config-content { display: none; padding: 24px; }
+.config-content.active { display: block; }
+.config-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--color-border-light);
+}
+.config-section-title { font-size: 15px; font-weight: 600; color: var(--color-text-heading); }
+.config-form-item { margin-bottom: 18px; }
+.config-form-item label {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+    margin-bottom: 6px;
+}
+.config-form-item label.required::after { content: ' *'; color: var(--color-error); }
+.config-form-item .form-hint {
+    font-size: 12px;
+    color: var(--color-text-tertiary);
+    margin-top: 5px;
+}
+.toggle-switch {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+}
+.toggle-input {
+    width: 40px; height: 22px;
+    appearance: none; -webkit-appearance: none;
+    background: var(--color-border);
+    border-radius: 11px;
+    position: relative;
+    cursor: pointer;
+    transition: background var(--transition);
+    flex-shrink: 0;
+}
+.toggle-input:checked { background: var(--color-primary); }
+.toggle-input::after {
+    content: '';
+    position: absolute;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: var(--color-bg-container);
+    top: 3px; left: 3px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.15);
+    transition: transform var(--transition);
+}
+.toggle-input:checked::after { transform: translateX(18px); }
+</style>
+{/block}
+
+{block name="content"}
+<div class="config-layout">
+    <!-- 左侧导航 -->
+    <div class="config-sidebar">
+        <button class="config-nav-item active" onclick="switchTab('base',this)">
+            <i class="bi bi-gear-fill"></i> 网站信息
+        </button>
+        <button class="config-nav-item" onclick="switchTab('seo',this)">
+            <i class="bi bi-search"></i> SEO 设置
+        </button>
+        <button class="config-nav-item" onclick="switchTab('upload',this)">
+            <i class="bi bi-cloud-arrow-up"></i> 上传设置
+        </button>
+        <button class="config-nav-item" onclick="switchTab('email',this)">
+            <i class="bi bi-envelope"></i> 邮件设置
+        </button>
+        <button class="config-nav-item" onclick="switchTab('safe',this)">
+            <i class="bi bi-shield-check"></i> 安全设置
+        </button>
+        <button class="config-nav-item" onclick="switchTab('custom',this)">
+            <i class="bi bi-braces"></i> 自定义变量
+        </button>
+    </div>
+
+    <!-- 右侧内容 -->
+    <div>
+        <!-- 网站信息 -->
+        <div id="tab-base" class="config-content active">
+            <div class="config-section-header">
+                <span class="config-section-title">网站信息</span>
+                <button class="btn btn-primary btn-sm" onclick="saveConfig()">
+                    <i class="bi bi-check-lg"></i> 保存配置
+                </button>
+            </div>
+            <div class="config-form-item">
+                <label class="required">站点状态</label>
+                <label class="toggle-switch">
+                    <input type="checkbox" class="toggle-input" data-code="site_status" checked onchange="document.getElementById('siteStatusLabel').textContent=this.checked?'网站正常开放':'网站已关闭'">
+                    <span id="siteStatusLabel">网站正常开放</span>
+                </label>
+            </div>
+            <div class="config-form-item">
+                <label class="required">网站简称</label>
+                <input type="text" class="form-control form-control-sm" data-code="site_name" value="" placeholder="例如：EduAdmin">
+                <div class="form-hint">显示在浏览器标题栏和导航栏的网站名称</div>
+            </div>
+            <div class="config-form-item">
+                <label>网站 Logo</label>
+                <div style="display:flex;align-items:center;gap:12px;">
+                    <img id="logoPreview" src="" style="max-width:180px;max-height:50px;display:none;border:1px solid var(--color-border);border-radius:4px;padding:4px;">
+                    <div style="display:flex;flex-direction:column;gap:6px;">
+                        <div>
+                            <input type="file" id="logoFileInput" accept="image/*" style="display:none;" onchange="uploadLogo(this)">
+                            <button type="button" class="btn btn-outline-primary btn-sm" onclick="document.getElementById('logoFileInput').click()">
+                                <i class="bi bi-upload"></i> 选择上传
+                            </button>
+                        </div>
+                        <input type="hidden" data-code="site_logo" id="siteLogoUrl" value="">
+                        <input type="text" class="form-control form-control-sm" id="siteLogoText" placeholder="或手动输入 Logo URL" style="width:260px;" onchange="syncLogoInput()">
+                    </div>
+                </div>
+                <div class="form-hint">建议尺寸 200x60px，支持 JPG/PNG/GIF/WebP/SVG</div>
+            </div>
+            <div class="config-form-item">
+                <label>浏览器图标 (Favicon)</label>
+                <div style="display:flex;align-items:center;gap:12px;">
+                    <img id="faviconPreview" src="" style="width:32px;height:32px;display:none;border:1px solid var(--color-border);border-radius:4px;">
+                    <div>
+                        <input type="file" id="faviconFileInput" accept="image/*,.ico" style="display:none;" onchange="uploadFavicon(this)">
+                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="document.getElementById('faviconFileInput').click()">
+                            <i class="bi bi-upload"></i> 选择上传
+                        </button>
+                        <input type="text" class="form-control form-control-sm mt-2" data-code="site_favicon" placeholder="/favicon.ico 或手动输入路径" style="width:260px;">
+                    </div>
+                </div>
+                <div class="form-hint">显示在浏览器标签页上的小图标，建议 32x32px</div>
+            </div>
+            <div class="config-form-item">
+                <label>网站网址</label>
+                <input type="text" class="form-control form-control-sm" data-code="site_url" value="" placeholder="例如：https://www.example.com">
+                <div class="form-hint">网站完整的访问地址，用于生成链接和 Sitemap</div>
+            </div>
+            <div class="config-form-item">
+                <label>版权信息</label>
+                <input type="text" class="form-control form-control-sm" data-code="site_copyright" value="" placeholder="Copyright © 2024 某某公司 版权所有">
+            </div>
+            <div class="config-form-item">
+                <label>ICP 备案号</label>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <input type="text" class="form-control form-control-sm" data-code="site_icp" value="" placeholder="例如：京ICP备XXXXXXXX号" style="flex:1;">
+                    <span style="font-size:12px;color:var(--color-text-tertiary);white-space:nowrap;">显示在网站底部</span>
+                </div>
+            </div>
+            <div class="config-form-item">
+                <label>公安备案号</label>
+                <input type="text" class="form-control form-control-sm" data-code="site_gongan" value="" placeholder="例如：京公网安备 XXXXXXXXXXXX号">
+                <div class="form-hint">公安机关备案号，留空则不显示</div>
+            </div>
+            <div class="config-form-item">
+                <label>关闭提示语</label>
+                <textarea class="form-control form-control-sm" rows="2" data-code="site_close_tip" placeholder="网站维护中，请稍后再访问..."></textarea>
+                <div class="form-hint">网站关闭时显示的提示信息</div>
+            </div>
+        </div>
+
+        <!-- SEO设置 -->
+        <div id="tab-seo" class="config-content">
+            <div class="config-section-header">
+                <span class="config-section-title" data-i18n="config.seo_settings">SEO 设置</span>
+                <button class="btn btn-primary btn-sm" onclick="saveConfig()" data-i18n="config.save_config">
+                    <i class="bi bi-check-lg"></i> 保存配置
+                </button>
+            </div>
+            <div class="config-form-item">
+                <label data-i18n="config.seo_title">网站标题</label>
+                <input type="text" class="form-control form-control-sm" data-code="seo_title" value="">
+            </div>
+            <div class="config-form-item">
+                <label data-i18n="config.seo_keywords">关键词 Keywords</label>
+                <input type="text" class="form-control form-control-sm" data-code="seo_keywords" value="">
+                <div class="form-hint" data-i18n="config.keywords_hint">多个关键词用英文逗号分隔</div>
+            </div>
+            <div class="config-form-item">
+                <label data-i18n="config.seo_description">网站描述 Description</label>
+                <textarea class="form-control form-control-sm" rows="3" data-code="seo_description"></textarea>
+                <div class="form-hint" data-i18n="config.seo_desc_hint">建议 120 字以内，提升搜索引擎收录</div>
+            </div>
+        </div>
+
+        <!-- 上传设置 -->
+        <div id="tab-upload" class="config-content">
+            <div class="config-section-header">
+                <span class="config-section-title" data-i18n="config.upload_settings">上传设置</span>
+                <button class="btn btn-primary btn-sm" onclick="saveConfig()" data-i18n="config.save_config">
+                    <i class="bi bi-check-lg"></i> 保存配置
+                </button>
+            </div>
+            <div class="config-form-item">
+                <label data-i18n="config.upload_dir">上传目录</label>
+                <input type="text" class="form-control form-control-sm" data-code="upload_dir" value="">
+            </div>
+            <div class="config-form-item">
+                <label data-i18n="config.upload_types">允许文件类型</label>
+                <input type="text" class="form-control form-control-sm" data-code="upload_types" value="">
+                <div class="form-hint" data-i18n="config.upload_types_hint">多种类型用英文逗号分隔</div>
+            </div>
+            <div class="config-form-item">
+                <label data-i18n="config.max_file_size">最大文件大小（MB）</label>
+                <input type="number" class="form-control form-control-sm" data-code="upload_max_size" value="" style="max-width:120px;">
+            </div>
+            <div class="config-form-item">
+                <label data-i18n="config.image_compress">图片压缩</label>
+                <label class="toggle-switch">
+                    <input type="checkbox" class="toggle-input" data-code="upload_compress" checked>
+                    <span data-i18n="config.auto_compress">上传时自动压缩图片</span>
+                </label>
+            </div>
+            <div class="config-form-item">
+                <label data-i18n="config.image_watermark">图片水印</label>
+                <label class="toggle-switch">
+                    <input type="checkbox" class="toggle-input" data-code="upload_watermark">
+                    <span data-i18n="config.auto_watermark">上传图片时自动添加水印</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- 邮件设置 -->
+        <div id="tab-email" class="config-content">
+            <div class="config-section-header">
+                <span class="config-section-title" data-i18n="config.email_settings">邮件设置</span>
+                <button class="btn btn-primary btn-sm" onclick="saveConfig()" data-i18n="config.save_config">
+                    <i class="bi bi-check-lg"></i> 保存配置
+                </button>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:0 20px;">
+                <div class="config-form-item">
+                    <label data-i18n="config.smtp_host">SMTP 服务器</label>
+                    <input type="text" class="form-control form-control-sm" data-code="smtp_host" value="">
+                </div>
+                <div class="config-form-item">
+                    <label data-i18n="config.smtp_port">SMTP 端口</label>
+                    <input type="number" class="form-control form-control-sm" data-code="smtp_port" value="">
+                </div>
+                <div class="config-form-item">
+                    <label data-i18n="config.smtp_user">发件人邮箱</label>
+                    <input type="email" class="form-control form-control-sm" data-code="smtp_user" value="">
+                </div>
+                <div class="config-form-item">
+                    <label data-i18n="config.smtp_pass">邮箱密码</label>
+                    <input type="password" class="form-control form-control-sm" data-code="smtp_pass" value="">
+                </div>
+            </div>
+            <div class="config-form-item">
+                <label data-i18n="config.ssl_encrypt">SSL 加密</label>
+                <label class="toggle-switch">
+                    <input type="checkbox" class="toggle-input" data-code="smtp_ssl" checked>
+                    <span data-i18n="config.ssl_enable">开启 SSL 加密传输</span>
+                </label>
+            </div>
+            <div class="config-form-item">
+                <button class="btn btn-default btn-sm" onclick="testEmail()" data-i18n="config.send_test_email">
+                    <i class="bi bi-send"></i> 发送测试邮件
+                </button>
+            </div>
+        </div>
+
+        <!-- 安全设置 -->
+        <div id="tab-safe" class="config-content">
+            <div class="config-section-header">
+                <span class="config-section-title" data-i18n="config.security_settings">安全设置</span>
+                <button class="btn btn-primary btn-sm" onclick="saveConfig()" data-i18n="config.save_config">
+                    <i class="bi bi-check-lg"></i> 保存配置
+                </button>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:0 20px;">
+                <div class="config-form-item">
+                    <label data-i18n="config.login_max_attempts">登录失败上限（次）</label>
+                    <input type="number" class="form-control form-control-sm" data-code="login_max_attempts" value="">
+                    <div class="form-hint" data-i18n="config.login_max_hint">超过此次数将临时锁定账号</div>
+                </div>
+                <div class="config-form-item">
+                    <label data-i18n="config.login_lock_duration">锁定时长（分钟）</label>
+                    <input type="number" class="form-control form-control-sm" data-code="login_lock_duration" value="">
+                </div>
+            </div>
+            <div class="config-form-item">
+                <label data-i18n="config.login_captcha">登录验证码</label>
+                <label class="toggle-switch">
+                    <input type="checkbox" class="toggle-input" data-code="login_captcha" checked>
+                    <span data-i18n="config.captcha_enable">后台登录开启图形验证码</span>
+                </label>
+            </div>
+            <div class="config-form-item">
+                <label data-i18n="config.operation_log">操作日志</label>
+                <label class="toggle-switch">
+                    <input type="checkbox" class="toggle-input" data-code="admin_log" checked>
+                    <span data-i18n="config.log_enable">记录管理员操作日志</span>
+                </label>
+            </div>
+            <div class="config-form-item">
+                <label data-i18n="config.ip_whitelist">IP 白名单</label>
+                <textarea class="form-control form-control-sm" rows="3" data-code="ip_whitelist" placeholder="每行一个 IP 地址，留空则不限制" data-i18n-placeholder="config.ip_whitelist_placeholder"></textarea>
+                <div class="form-hint" data-i18n="config.ip_whitelist_hint">仅允许白名单 IP 访问后台，留空则不限制</div>
+            </div>
+        </div>
+
+        <!-- 自定义变量 -->
+        <div id="tab-custom" class="config-content">
+            <div class="config-section-header">
+                <span class="config-section-title">自定义变量</span>
+                <div style="display:flex;gap:8px;">
+                    <button class="btn btn-outline-primary btn-sm" onclick="refreshCustomVars()">
+                        <i class="bi bi-arrow-repeat"></i> 刷新
+                    </button>
+                    <button class="btn btn-primary btn-sm" onclick="openAddCustomVar()">
+                        <i class="bi bi-plus-lg"></i> 添加变量
+                    </button>
+                </div>
+            </div>
+            <div class="form-hint" style="margin-bottom:12px;">自定义键值对变量，可在模板中用 <code>{literal}{$config.code}{/literal}</code> 或 <code>{literal}{:config('code')}{/literal}</code> 调用</div>
+            <table class="table table-hover cl-table">
+                <thead>
+                    <tr>
+                        <th style="width:50px;">#</th>
+                        <th style="width:180px;">变量名</th>
+                        <th style="width:220px;">变量标识</th>
+                        <th style="width:100px;">类型</th>
+                        <th>变量值</th>
+                        <th style="width:60px;">排序</th>
+                        <th style="width:180px;">操作</th>
+                    </tr>
+                </thead>
+                <tbody id="customVarBody">
+                    <tr><td colspan="7" style="text-align:center;padding:32px;color:var(--color-text-tertiary);">加载中...</td></tr>
+                </tbody>
+            </table>
+            <div class="cl-pagination" id="customPagination"></div>
+        </div>
+    </div>
+</div>
+
+<!-- 自定义变量弹窗 -->
+<div class="modal fade" id="customVarModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="customVarModalTitle">添加自定义变量</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" style="padding:20px 24px;">
+                <input type="hidden" id="customVarId">
+                <!-- 基本信息区 -->
+                <div class="form-section-title"><i class="bi bi-info-circle"></i> 基本信息</div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label required">变量名称</label>
+                        <input type="text" class="form-control" id="customVarName" placeholder="例如：公司地址">
+                        <div class="form-hint">中文显示名，便于识别</div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label required">变量标识</label>
+                        <input type="text" class="form-control" id="customVarCode" placeholder="例如：company_address">
+                        <div class="form-hint">英文唯一标识，模板调用名</div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">变量类型</label>
+                        <select class="form-select" id="customVarType">
+                            <option value="text">文本(text)</option>
+                            <option value="textarea">多行文本(textarea)</option>
+                            <option value="number">数字(number)</option>
+                            <option value="image">图片(image)</option>
+                            <option value="url">链接(url)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">变量分组</label>
+                        <select class="form-select" id="customVarGroup">
+                            <option value="custom">自定义变量</option>
+                            <option value="contact">联系方式</option>
+                            <option value="social">社交媒体</option>
+                            <option value="other">其他</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">排序</label>
+                        <input type="number" class="form-control" id="customVarSort" value="0" min="0">
+                    </div>
+                </div>
+                <!-- 内容区 -->
+                <div class="form-section-title"><i class="bi bi-pencil-square"></i> 内容</div>
+                <div class="mb-3">
+                    <label class="form-label">变量值</label>
+                    <textarea class="form-control" id="customVarValue" rows="3" placeholder="变量值内容"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">备注说明</label>
+                    <input type="text" class="form-control" id="customVarRemark" placeholder="备注说明（可选）">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" id="btnSaveVar" onclick="saveCustomVar()">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+var currentGroup = 'base';
+
+// getToken / getMsg 已由 common.js 提供
+
+// XSS 安全的 HTML 转义
+function escHtml(str) {
+    if (!str) return '';
+    var div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+}
+
+function escAttr(str) {
+    if (!str) return '';
+    return str.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+}
+
+function escapeHtml(str) {
+    if (!str) return '';
+    var div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+}
+
+function switchTab(tabId, btn) {
+    currentGroup = tabId;
+    document.querySelectorAll('.config-content').forEach(function(el) { el.classList.remove('active'); });
+    document.getElementById('tab-' + tabId).classList.add('active');
+    document.querySelectorAll('.config-nav-item').forEach(function(el) { el.classList.remove('active'); });
+    btn.classList.add('active');
+    loadGroupConfig(tabId);
+}
+
+// 按分组加载配置
+function loadGroupConfig(group) {
+    adminFetch('/admin/config/getByGroup/' + group)
+    .then(function(r) { return r; })
+    .then(function(result) {
+        if (result.code === 200) {
+            var configs = result.data || {};
+            fillFormValues(group, configs);
+        }
+    })
+    .catch(function() {});
+}
+
+// 填充表单值
+function fillFormValues(group, configs) {
+    var container = document.getElementById('tab-' + group);
+    if (!container) return;
+    var inputs = container.querySelectorAll('input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="hidden"], textarea');
+    inputs.forEach(function(input) {
+        var code = input.getAttribute('data-code');
+        if (!code) return;
+        if (configs[code] !== undefined && configs[code] !== null) {
+            input.value = configs[code];
+        }
+    });
+    // Logo 预览
+    if (configs['site_logo']) {
+        var logoPreview = document.getElementById('logoPreview');
+        if (logoPreview) { logoPreview.src = configs['site_logo']; logoPreview.style.display = 'block'; }
+        var logoText = document.getElementById('siteLogoText');
+        if (logoText && !logoText.value) logoText.value = configs['site_logo'];
+    }
+    // Favicon 预览
+    if (configs['site_favicon']) {
+        var favPreview = document.getElementById('faviconPreview');
+        if (favPreview) { favPreview.src = configs['site_favicon']; favPreview.style.display = 'block'; }
+    }
+    var toggles = container.querySelectorAll('input[type="checkbox"]');
+    toggles.forEach(function(input) {
+        var code = input.getAttribute('data-code');
+        if (!code) return;
+        input.checked = configs[code] == 1 || configs[code] === '1' || configs[code] === true;
+    });
+    // 站点状态标签同步
+    var statusToggle = container.querySelector('input[data-code="site_status"]');
+    if (statusToggle) {
+        document.getElementById('siteStatusLabel').textContent = statusToggle.checked ? '网站正常开放' : '网站已关闭';
+    }
+}
+
+// Logo 文本输入同步
+function syncLogoInput() {
+    var val = document.getElementById('siteLogoText').value.trim();
+    document.getElementById('siteLogoUrl').value = val;
+    if (val) {
+        var preview = document.getElementById('logoPreview');
+        preview.src = val;
+        preview.style.display = 'block';
+    } else {
+        document.getElementById('logoPreview').style.display = 'none';
+    }
+}
+
+// 保存当前分组的配置
+function saveConfig() {
+    var container = document.getElementById('tab-' + currentGroup);
+    var data = {};
+    var inputs = container.querySelectorAll('input[type="text"], input[type="email"], input[type="number"], input[type="hidden"], textarea');
+    inputs.forEach(function(input) {
+        var code = input.getAttribute('data-code');
+        if (!code) return;
+        data[code] = input.value;
+    });
+    var toggles = container.querySelectorAll('input[type="checkbox"]');
+    toggles.forEach(function(input) {
+        var code = input.getAttribute('data-code');
+        if (!code) return;
+        data[code] = input.checked ? 1 : 0;
+    });
+
+    adminFetch('/admin/config/batch-update', {
+        method: 'POST',
+        body: JSON.stringify({ data: data, group: currentGroup })
+    })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast('保存成功', 'success');
+        } else {
+            showToast(getMsg(result), 'error');
+        }
+    })
+    .catch(function() { showToast('网络错误', 'danger'); });
+}
+
+function testEmail() {
+    showToast('测试邮件功能开发中', 'info');
+}
+
+function uploadLogo(input) {
+    var file = input.files[0];
+    if (!file) return;
+
+    if (file.size > 2 * 1024 * 1024) { showToast('Logo 不能超过 2MB', 'warning'); input.value = ''; return; }
+    if (!/^image\/(jpeg|png|gif|webp|svg)/.test(file.type)) { showToast('仅支持 JPG/PNG/GIF/WebP/SVG 图片', 'warning'); input.value = ''; return; }
+
+    var formData = new FormData();
+    formData.append('file', file);
+
+    uploadFetch('/admin/attachment/upload', formData)
+    .then(function(result) {
+        if (result.code === 200 && result.data && result.data.url) {
+            document.getElementById('siteLogoUrl').value = result.data.url;
+            var preview = document.getElementById('logoPreview');
+            preview.src = result.data.url;
+            preview.style.display = 'block';
+            showToast('Logo 上传成功');
+        } else {
+            showToast(result.message || 'Logo 上传失败', 'danger');
+        }
+    }).catch(function() {
+        showToast('网络错误', 'danger');
+    });
+
+    input.value = '';
+}
+
+/* ========== Favicon 上传 ========== */
+function uploadFavicon(input) {
+    var file = input.files[0];
+    if (!file) return;
+
+    if (file.size > 512 * 1024) { showToast('Favicon 不能超过 512KB', 'warning'); input.value = ''; return; }
+
+    var formData = new FormData();
+    formData.append('file', file);
+
+    uploadFetch('/admin/attachment/upload', formData)
+    .then(function(result) {
+        if (result.code === 200 && result.data && result.data.url) {
+            var favInputs = document.querySelectorAll('#tab-base input[data-code="site_favicon"]');
+            if (favInputs.length > 0) favInputs[0].value = result.data.url;
+            var preview = document.getElementById('faviconPreview');
+            preview.src = result.data.url;
+            preview.style.display = 'block';
+            showToast('Favicon 上传成功');
+        } else {
+            showToast(result.message || '上传失败', 'danger');
+        }
+    }).catch(function() {
+        showToast('网络错误', 'danger');
+    });
+
+    input.value = '';
+}
+
+/* ========== 自定义变量 CRUD ========== */
+var customPage = 1;
+var customPageSize = 15;
+
+function loadCustomVars() {
+    if (currentGroup !== 'custom') return;
+    var url = '/admin/config/list?page=' + customPage + '&page_size=' + customPageSize + '&group=custom,contact,social,other';
+    adminFetch(url)
+    .then(function(result) {
+        if (result.code === 200) {
+            renderCustomVars(result.data.list || [], result.data.total || 0);
+        } else {
+            showToast(result.message || '加载失败', 'danger');
+        }
+    })
+    .catch(function() { document.getElementById('customVarBody').innerHTML = '<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--color-error);">加载失败</td></tr>'; });
+}
+
+function refreshCustomVars() {
+    customPage = 1;
+    loadCustomVars();
+}
+
+function renderCustomVars(list, total) {
+    var tbody = document.getElementById('customVarBody');
+    if (!list || list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--color-text-tertiary);">暂无自定义变量，点击「添加变量」开始创建</td></tr>';
+        document.getElementById('customPagination').innerHTML = '';
+        return;
+    }
+    var html = '';
+    for (var i = 0; i < list.length; i++) {
+        var item = list[i];
+        var displayValue = item.value || '';
+        if (displayValue.length > 60) displayValue = displayValue.substring(0, 60) + '...';
+        var groupLabel = item.group || 'custom';
+        html += '<tr>'
+            + '<td>' + item.id + '</td>'
+            + '<td><strong>' + escapeHtml(item.name || '') + '</strong></td>'
+            + '<td>'
+            +   '<code style="cursor:pointer;background:var(--color-bg-hover);padding:2px 6px;border-radius:3px;font-size:12px;" '
+            +   'title="点击复制" onclick="copyCode(\'' + escapeHtml(item.code) + '\')">{$' + escapeHtml(item.code) + '}</code>'
+            +   ' <button class="btn btn-sm btn-link p-0" onclick="copyCode(\'' + escapeHtml(item.code) + '\')" title="复制标签"><i class="bi bi-clipboard"></i></button>'
+            + '</td>'
+            + '<td><span style="display:inline-block;padding:2px 8px;background:var(--color-bg-hover);border:1px solid var(--color-border);border-radius:4px;font-size:11px;color:var(--color-text-secondary);">' + escapeHtml(item.type || 'text') + '</span></td>'
+            + '<td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;" title="' + escapeHtml(item.value || '') + '">' + displayValue + '</td>'
+            + '<td>' + (item.sort || 0) + '</td>'
+            + '<td>'
+            +   '<button class="btn btn-sm btn-outline-primary" onclick="openEditCustomVar(' + item.id + ')"><i class="bi bi-pencil"></i> 编辑</button> '
+            +   '<button class="btn btn-sm btn-outline-danger" onclick="deleteCustomVar(' + item.id + ',\'' + escAttr(item.name || '') + '\')"><i class="bi bi-trash"></i> 删除</button>'
+            + '</td>'
+            + '</tr>';
+    }
+    tbody.innerHTML = html;
+
+    // 分页
+    var totalPages = Math.ceil(total / customPageSize);
+    var pagHtml = '<span class="cl-pagination-total">共 <strong>' + total + '</strong> 个变量</span>';
+    if (totalPages > 1) {
+        pagHtml += '<div class="cl-pagination-right"><nav><ul class="pagination pagination-sm" style="margin:0;">';
+        for (var p = 1; p <= totalPages; p++) {
+            pagHtml += '<li class="page-item ' + (p === customPage ? 'active' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="customPage=' + p + ';loadCustomVars()">' + p + '</a></li>';
+        }
+        pagHtml += '</ul></nav></div>';
+    }
+    document.getElementById('customPagination').innerHTML = pagHtml;
+}
+
+function copyCode(code) {
+    var text = '{$' + code + '}';
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function() {
+            showToast('已复制: ' + text, 'success');
+        });
+    } else {
+        // fallback
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('已复制: ' + text, 'success');
+    }
+}
+
+function openAddCustomVar() {
+    document.getElementById('customVarId').value = '';
+    document.getElementById('customVarModalTitle').textContent = '添加自定义变量';
+    document.getElementById('customVarName').value = '';
+    document.getElementById('customVarCode').value = '';
+    document.getElementById('customVarValue').value = '';
+    document.getElementById('customVarRemark').value = '';
+    document.getElementById('customVarSort').value = 0;
+    document.getElementById('customVarType').value = 'text';
+    document.getElementById('customVarGroup').value = 'custom';
+    document.getElementById('btnSaveVar').textContent = '保存';
+
+    var modalEl = document.getElementById('customVarModal');
+    var modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+    modal.show();
+}
+
+function openEditCustomVar(id) {
+    adminFetch('/admin/config/' + id)
+    .then(function(result) {
+        if (result.code !== 200) { showToast(result.message || '加载失败', 'danger'); return; }
+        var data = result.data;
+        document.getElementById('customVarId').value = data.id;
+        document.getElementById('customVarModalTitle').textContent = '编辑自定义变量';
+        document.getElementById('customVarName').value = data.name || '';
+        document.getElementById('customVarCode').value = data.code || '';
+        document.getElementById('customVarValue').value = data.value || '';
+        document.getElementById('customVarRemark').value = data.remark || '';
+        document.getElementById('customVarSort').value = data.sort || 0;
+        document.getElementById('customVarType').value = data.type || 'text';
+        document.getElementById('customVarGroup').value = data.group || 'custom';
+        document.getElementById('btnSaveVar').textContent = '更新';
+
+        var modalEl = document.getElementById('customVarModal');
+        var modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+        modal.show();
+    })
+    .catch(function() { showToast('网络错误', 'danger'); });
+}
+
+function saveCustomVar() {
+    var id = document.getElementById('customVarId').value;
+    var name = document.getElementById('customVarName').value.trim();
+    var code = document.getElementById('customVarCode').value.trim();
+    var value = document.getElementById('customVarValue').value;
+    var remark = document.getElementById('customVarRemark').value.trim();
+    var sort = parseInt(document.getElementById('customVarSort').value) || 0;
+    var type = document.getElementById('customVarType').value;
+    var group = document.getElementById('customVarGroup').value;
+
+    if (!name) { showToast('请输入变量名称', 'warning'); return; }
+    if (!code) { showToast('请输入变量标识', 'warning'); return; }
+    if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(code)) { showToast('变量标识只能包含字母、数字和下划线，且以字母或下划线开头', 'warning'); return; }
+
+    var data = { name: name, code: code, value: value, remark: remark, sort: sort, type: type, group: group };
+
+    var url = id ? '/admin/config/' + id : '/admin/config';
+    var method = id ? 'PUT' : 'POST';
+
+    document.getElementById('btnSaveVar').disabled = true;
+
+    adminFetch(url, { method: method, body: JSON.stringify(data) })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast(id ? '更新成功' : '创建成功', 'success');
+            var modalEl = document.getElementById('customVarModal');
+            var modal = bootstrap.Modal.getInstance(modalEl);
+            if (modal) modal.hide();
+            refreshCustomVars();
+        } else {
+            showToast(result.message || '操作失败', 'danger');
+        }
+    })
+    .catch(function() { showToast('网络错误', 'danger'); })
+    .finally(function() { document.getElementById('btnSaveVar').disabled = false; });
+}
+
+function deleteCustomVar(id, name) {
+    if (!confirm('确定要删除变量「' + name + '」吗？此操作不可恢复。')) return;
+
+    adminFetch('/admin/config/' + id, { method: 'DELETE' })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast('已删除', 'success');
+            refreshCustomVars();
+        } else {
+            showToast(result.message || '删除失败', 'danger');
+        }
+    })
+    .catch(function() { showToast('网络错误', 'danger'); });
+}
+
+// 切换到自定义变量 tab 时自动加载
+var _origSwitchTab = switchTab;
+switchTab = function(tabId, btn) {
+    _origSwitchTab(tabId, btn);
+    if (tabId === 'custom') {
+        loadCustomVars();
+    }
+};
+
+// showToast 由 common.js 统一提供
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadGroupConfig('base');
+});
+</script>
+{/block}

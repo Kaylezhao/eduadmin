@@ -1,0 +1,395 @@
+{extend name="base" /}
+
+{block name="head"}
+<meta name="keywords" content="教育管理系统,学校管理系统,在线教育, EduAdmin">
+{/block}
+
+{block name="content"}
+<!-- Hero 区域 -->
+<section class="hero-section">
+    <div class="hero-bg">
+        <div class="hero-particles"></div>
+    </div>
+    <div class="container hero-content">
+        <div class="row align-items-center">
+            <div class="col-lg-7">
+                <div class="hero-badge">
+                    <span class="badge-dot"></span>
+                    {$hero_badge|default='教育数字化解决方案'}
+                </div>
+                <h1 class="hero-title">
+                    {$hero_title_line1|default='轻松管理'}<br>
+                    <span class="text-gradient">{$hero_title_line2|default='智慧教育'}</span> 未来
+                </h1>
+                <p class="hero-desc">
+                    {$hero_description|default='专业的教育管理系统，集成招生管理、课程管理、学员管理、财务管理等核心功能，助力教育机构实现数字化转型升级。'}
+                </p>
+                <div class="hero-actions">
+                    <a href="{$hero_btn1_url|default='/article'}" class="btn btn-primary btn-lg me-3">
+                        {$hero_btn1_text|default='了解更多'}
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                    </a>
+                    <a href="{$hero_btn2_url|default='/admin/login'}" class="btn btn-outline-light btn-lg" target="_blank">
+                        {$hero_btn2_text|default='立即体验'}
+                    </a>
+                </div>
+                <div class="hero-stats">
+                    {notempty name="heroStatistics"}
+                    {foreach name="heroStatistics" item="stat" key="k"}
+                    {if $k > 0}<div class="stat-divider"></div>{/if}
+                    <div class="stat-item">
+                        <span class="stat-number">{$stat.value}{$stat.suffix|default=''}</span>
+                        <span class="stat-label">{$stat.label}</span>
+                    </div>
+                    {/foreach}
+                    {else/}
+                    <div class="stat-item">
+                        <span class="stat-number">500+</span>
+                        <span class="stat-label">教育机构</span>
+                    </div>
+                    <div class="stat-divider"></div>
+                    <div class="stat-item">
+                        <span class="stat-number">99.9%</span>
+                        <span class="stat-label">服务可用性</span>
+                    </div>
+                    <div class="stat-divider"></div>
+                    <div class="stat-item">
+                        <span class="stat-number">10W+</span>
+                        <span class="stat-label">日均访问</span>
+                    </div>
+                    {/notempty}
+                </div>
+            </div>
+            <div class="col-lg-5 d-none d-lg-block">
+                <div class="hero-visual">
+                    <div class="dashboard-preview">
+                        <div class="preview-header">
+                            <div class="preview-dots">
+                                <span></span><span></span><span></span>
+                            </div>
+                            <div class="preview-title">EduAdmin 管理后台</div>
+                        </div>
+                        <div class="preview-body">
+                            <div class="preview-stat-row">
+                                <div class="preview-stat">
+                                    <div class="ps-label">学员总数</div>
+                                    <div class="ps-value">12,847</div>
+                                    <div class="ps-trend up">+12.5%</div>
+                                </div>
+                                <div class="preview-stat">
+                                    <div class="ps-label">本月营收</div>
+                                    <div class="ps-value">¥386.2K</div>
+                                    <div class="ps-trend up">+8.3%</div>
+                                </div>
+                            </div>
+                            <div class="preview-chart">
+                                <div class="chart-bars">
+                                    <div class="bar" style="height:45%"></div>
+                                    <div class="bar" style="height:60%"></div>
+                                    <div class="bar active" style="height:80%"></div>
+                                    <div class="bar" style="height:55%"></div>
+                                    <div class="bar" style="height:70%"></div>
+                                    <div class="bar" style="height:65%"></div>
+                                    <div class="bar" style="height:90%"></div>
+                                </div>
+                            </div>
+                            <div class="preview-list">
+                                <div class="preview-item">
+                                    <div class="pi-avatar">李</div>
+                                    <div class="pi-info">
+                                        <div class="pi-name">李明</div>
+                                        <div class="pi-action">报名课程：Python编程</div>
+                                    </div>
+                                    <div class="pi-time">刚刚</div>
+                                </div>
+                                <div class="preview-item">
+                                    <div class="pi-avatar" style="background:#6366f1">王</div>
+                                    <div class="pi-info">
+                                        <div class="pi-name">王芳</div>
+                                        <div class="pi-action">缴费完成：¥5,800</div>
+                                    </div>
+                                    <div class="pi-time">3分钟前</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 功能特性 -->
+<section class="features-section">
+    <div class="container">
+        <div class="section-header">
+            <div class="section-tag">{$features_tag|default='核心功能'}</div>
+            <h2 class="section-title">{$features_title|default='一站式教育管理解决方案'}</h2>
+            <p class="section-desc">{$features_desc|default='覆盖招生、运营、教学、财务全流程，让管理更高效'}</p>
+        </div>
+        <div class="row g-4">
+            {notempty name="features"}
+            {foreach name="features" item="feat"}
+            <div class="col-md-6 col-lg-4">
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        {notempty name="feat.icon_image"}
+                        <img src="{$feat.icon_image}" alt="{$feat.title}" style="width:24px;height:24px;">
+                        {else}
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                        {/notempty}
+                    </div>
+                    <h3>{$feat.title}</h3>
+                    <p>{$feat.description}</p>
+                </div>
+            </div>
+            {/foreach}
+            {/notempty}
+        </div>
+    </div>
+</section>
+
+<!-- 数据统计 -->
+{notempty name="statistics"}
+<section class="stats-section">
+    <div class="container">
+        <div class="stats-grid">
+            {foreach name="statistics" item="st"}
+            <div class="stat-counter">
+                <div class="stat-icon">
+                    {notempty name="st.icon_class"}
+                    <i class="bi {$st.icon_class}"></i>
+                    {else/}
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                    {/notempty}
+                </div>
+                <div class="stat-info">
+                    <span class="stat-value" data-target="{$st.value}">0</span>
+                    <span class="stat-suffix">{$st.suffix|default=''}</span>
+                </div>
+                <span class="stat-caption">{$st.label}</span>
+            </div>
+            {/foreach}
+        </div>
+    </div>
+</section>
+{/notempty}
+
+<!-- 解决方案 -->
+<section class="solutions-section">
+    <div class="container">
+        <div class="section-header">
+            <div class="section-tag">{$solutions_tag|default='解决方案'}</div>
+            <h2 class="section-title">{$solutions_title|default='适用各类教育机构'}</h2>
+            <p class="section-desc">{$solutions_desc|default='针对不同类型的教育机构，提供专业化解决方案'}</p>
+        </div>
+        <div class="row g-4">
+            {notempty name="solutions"}
+            {foreach name="solutions" item="sol"}
+            <div class="col-md-4">
+                <div class="solution-card {if $sol.is_featured}featured{/if}">
+                    {if $sol.is_featured}<div class="solution-badge">热门推荐</div>{/if}
+                    <div class="solution-icon">
+                        {notempty name="sol.icon_image"}
+                        <img src="{$sol.icon_image}" alt="{$sol.title}" style="width:32px;height:32px;">
+                        {else}
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#1677ff" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+                        {/notempty}
+                    </div>
+                    <h3>{$sol.title}</h3>
+                    <p>{$sol.description}</p>
+                    {notempty name="sol.features"}
+                    <ul class="solution-features">
+                        {foreach name="sol.features" item="f"}
+                        <li>{$f}</li>
+                        {/foreach}
+                    </ul>
+                    {/notempty}
+                </div>
+            </div>
+            {/foreach}
+            {/notempty}
+        </div>
+    </div>
+</section>
+
+<!-- 客户案例 -->
+{notempty name="cases"}
+<section class="cases-section">
+    <div class="container">
+        <div class="section-header">
+            <div class="section-tag">{$cases_tag|default='客户案例'}</div>
+            <h2 class="section-title">{$cases_title|default='他们都在用EduAdmin'}</h2>
+            <p class="section-desc">{$cases_desc|default='来自教育行业客户的真实评价，用实力赢得信任'}</p>
+        </div>
+        <div class="row g-4">
+            {foreach name="cases" item="cs"}
+            <div class="col-md-6 col-lg-4">
+                <div class="case-card">
+                    <div class="case-stars">
+                        {for start="1" end="$cs.rating"}
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="#f59e0b" stroke="#f59e0b" stroke-width="1"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                        {/for}
+                        {for start="$cs.rating+1" end="5"}
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d1d5db" stroke-width="1"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                        {/for}
+                    </div>
+                    <blockquote class="case-quote">{$cs.content}</blockquote>
+                    <div class="case-author">
+                        {notempty name="cs.client_avatar"}
+                        <img src="{$cs.client_avatar}" alt="{$cs.client_name}" class="case-avatar">
+                        {else/}
+                        <div class="case-avatar-placeholder">{:mb_substr($cs.client_name, 0, 1)}</div>
+                        {/notempty}
+                        <div class="case-meta">
+                            <strong class="case-name">{$cs.client_name}</strong>
+                            {notempty name="cs.company"}
+                            <span class="case-role">{$cs.position|default=''} · {$cs.company}</span>
+                            {/notempty}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {/foreach}
+        </div>
+    </div>
+</section>
+{/notempty}
+
+<!-- 最新文章 -->
+{notempty name="recommendArticles"}
+<section class="articles-section">
+    <div class="container">
+        <div class="section-header">
+            <div class="section-tag">{$news_tag|default='新闻动态'}</div>
+            <h2 class="section-title">{$news_title|default='了解更多'}</h2>
+            <p class="section-desc">{$news_desc|default='产品更新、行业资讯、使用技巧，持续为您带来有价值的内容'}</p>
+        </div>
+        <div class="row g-4">
+            {foreach name="recommendArticles" item="article"}
+            <div class="col-md-6 col-lg-4">
+                <a href="{\app\common\service\UrlService::detail($article)}" class="article-card">
+                    <div class="article-thumb">
+                        {notempty name="article.cover_image"}
+                        <img src="{$article.cover_image}" alt="{$article.title}">
+                        {else}
+                        <div class="article-thumb-placeholder">
+                            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                        </div>
+                        {/notempty}
+                        {notempty name="article.channel"}
+                        <span class="article-tag">{$article.channel.name|default=''}</span>
+                        {/notempty}
+                    </div>
+                    <div class="article-body">
+                        <div class="article-meta">
+                            <span>{$article.published_at|date='Y-m-d'}</span>
+                            <span><i class="far fa-eye"></i> {$article.views|default=0}</span>
+                        </div>
+                        <h3 class="article-title">{$article.title}</h3>
+                        <p class="article-excerpt">{:mb_substr(strip_tags($article['description'] ?? $article['content'] ?? ''), 0, 80)}...</p>
+                    </div>
+                </a>
+            </div>
+            {/foreach}
+        </div>
+        <div class="text-center mt-5">
+            <a href="{notempty name='navCategories.0.slug'}/{$navCategories.0.slug}{else/}/news{/notempty}" class="btn btn-outline-primary btn-lg">
+                查看更多文章
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </a>
+        </div>
+    </div>
+</section>
+{/notempty}
+
+<!-- 合作伙伴 -->
+{notempty name="partners"}
+<section class="partners-section">
+    <div class="container">
+        <div class="section-header">
+            <div class="section-tag">{$partners_tag|default='合作伙伴'}</div>
+            <h2 class="section-title">{$partners_title|default='携手共创教育未来'}</h2>
+            <p class="section-desc">{$partners_desc|default='与行业领先机构建立深度合作，共同推动教育数字化'}</p>
+        </div>
+        <div class="partners-grid">
+            {foreach name="partners" item="pt"}
+            <a {notempty name="pt.website_url"}href="{$pt.website_url}" target="_blank" rel="nofollow"{/notempty} class="partner-item" title="{$pt.name}">
+                {notempty name="pt.logo_image"}
+                <img src="{$pt.logo_image}" alt="{$pt.name}" class="partner-logo">
+                {else/}
+                <span class="partner-name-text">{$pt.name}</span>
+                {/notempty}
+            </a>
+            {/foreach}
+        </div>
+    </div>
+</section>
+{/notempty}
+
+<!-- CTA 区域 -->
+<section class="cta-section">
+    <div class="container">
+        <div class="cta-inner">
+            <h2>{$cta_title|default='准备好提升您的教育管理水平了吗？'}</h2>
+            <p>{$cta_description|default='立即开始14天免费试用，体验完整功能，无需绑定信用卡'}</p>
+            <div class="cta-actions">
+                <a href="{$cta_btn1_url|default='/admin/login'}" class="btn btn-light btn-lg me-3" target="_blank">
+                    {$cta_btn1_text|default='免费试用'}
+                </a>
+                <a href="{$cta_btn2_url|default='/article'}" class="btn btn-outline-light btn-lg">
+                    {$cta_btn2_text|default='了解更多'}
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+{/block}
+
+{block name="footer"}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // 滚动动画
+    const observer = new IntersectionObserver(function(entries) {
+        entries.forEach(function(entry) {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('animate-in');
+            }
+        });
+    }, {threshold: 0.1});
+
+    document.querySelectorAll('.feature-card, .solution-card, .article-card, .case-card, .stat-counter, .partner-item').forEach(function(el) {
+        observer.observe(el);
+    });
+
+    // 数字滚动动画
+    const counterObserver = new IntersectionObserver(function(entries) {
+        entries.forEach(function(entry) {
+            if (entry.isIntersecting) {
+                var el = entry.target;
+                var target = parseInt(el.getAttribute('data-target')) || 0;
+                var duration = 1500;
+                var startTime = null;
+                function animate(ts) {
+                    if (!startTime) startTime = ts;
+                    var progress = Math.min((ts - startTime) / duration, 1);
+                    var eased = 1 - Math.pow(1 - progress, 3);
+                    el.textContent = Math.floor(eased * target);
+                    if (progress < 1) {
+                        requestAnimationFrame(animate);
+                    } else {
+                        el.textContent = target;
+                    }
+                }
+                requestAnimationFrame(animate);
+                counterObserver.unobserve(el);
+            }
+        });
+    }, {threshold: 0.5});
+
+    document.querySelectorAll('.stat-value[data-target]').forEach(function(el) {
+        counterObserver.observe(el);
+    });
+});
+</script>
+{/block}

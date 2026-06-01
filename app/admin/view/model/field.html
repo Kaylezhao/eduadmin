@@ -1,0 +1,380 @@
+{extend name="iframe_layout" /}
+
+{block name="title"}字段管理{/block}
+
+{block name="style"}
+<style>
+    .field-type {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 12px;
+        font-size: 12px;
+        font-weight: 500;
+    }
+    
+    .field-type-text { background: var(--c-primary-bg); color: var(--c-primary); }
+    .field-type-textarea { background: var(--c-warning-bg); color: var(--c-warning); }
+    .field-type-editor { background: var(--c-info-bg); color: var(--c-info); }
+    .field-type-number { background: var(--c-success-bg); color: var(--c-success); }
+    .field-type-select { background: var(--c-danger-bg); color: var(--c-danger); }
+    .field-type-image { background: var(--c-purple-bg); color: var(--c-purple); }
+    .field-type-switch { background: var(--c-info-bg); color: var(--c-primary); }
+    .field-type-datetime { background: var(--c-warning-bg); color: var(--c-warning); }
+    
+    .required-flag {
+        color: var(--color-error);
+        font-weight: bold;
+    }
+</style>
+{/block}
+
+{block name="content"}
+<!-- 字段列表 -->
+<div class="ant-card">
+    <div class="ant-card-body" style="padding:0;">
+        <div class="cl-toolbar">
+            <div class="cl-toolbar-left">
+                <span style="font-weight:600;font-size:14px;color:var(--color-text-heading);" id="modelTitle" data-i18n="model.field_manage">字段管理</span>
+                <span style="font-size:12px;color:var(--color-text-tertiary);margin-left:8px;" id="modelSub"></span>
+            </div>
+            <div class="cl-toolbar-right">
+                <button class="btn btn-primary btn-sm" onclick="openAddModal()" data-i18n="model.add_field">
+                    <i class="bi bi-plus-lg"></i> 添加字段
+                </button>
+                <button class="btn btn-default btn-sm" onclick="goBack()">
+                    <i class="bi bi-arrow-left"></i> <span data-i18n="model.back_to_model_list">返回模型列表</span>
+                </button>
+            </div>
+        </div>
+        <table class="table table-hover cl-table">
+            <thead>
+                <tr>
+                    <th style="width:45px;">ID</th>
+                    <th data-i18n="model.field_name">字段名称</th>
+                    <th data-i18n="model.field_key">字段名</th>
+                    <th data-i18n="model.field_type">类型</th>
+                    <th style="width:80px;" data-i18n="model.is_required">必填</th>
+                    <th style="width:80px;" data-i18n="model.is_show">显示</th>
+                    <th style="width:80px;" data-i18n="model.sort">排序</th>
+                    <th style="width:140px;" data-i18n="common.operation">操作</th>
+                </tr>
+            </thead>
+            <tbody id="fieldList">
+                <tr>
+                    <td colspan="8" style="text-align:center;padding:48px;"><i class="bi bi-hourglass-split" style="font-size:28px;display:block;margin-bottom:8px;opacity:.2;"></i><span class="text-muted">加载中...</span></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 添加/编辑字段弹窗 -->
+<div class="modal fade" id="fieldModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle" data-i18n="model.add_field_title">添加字段</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="fieldForm">
+                    <input type="hidden" id="fieldId">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" data-i18n="model.field_name_label">字段名称 <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="fieldName" placeholder="请输入字段名称，如：产品名称" data-i18n-placeholder="model.field_name_placeholder">
+                            <div class="form-text" data-i18n="model.field_name_hint">显示在表单中的名称</div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" data-i18n="model.field_key_label">字段名 <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="fieldNameDb" placeholder="请输入字段名，如：product_name" data-i18n-placeholder="model.field_key_placeholder">
+                            <div class="form-text" data-i18n="model.field_key_hint">数据库字段名，只能包含小写字母、数字和下划线</div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" data-i18n="model.field_type_label">字段类型 <span class="text-danger">*</span></label>
+                            <select class="form-select" id="fieldType" onchange="onFieldTypeChange()">
+                                <option value="text" data-i18n="model.field_type_text">单行文本</option>
+                                <option value="textarea" data-i18n="model.field_type_textarea">多行文本</option>
+                                <option value="editor" data-i18n="model.field_type_editor">富文本编辑器</option>
+                                <option value="number" data-i18n="model.field_type_number">数字</option>
+                                <option value="float" data-i18n="model.field_type_float">浮点数</option>
+                                <option value="date" data-i18n="model.field_type_date">日期</option>
+                                <option value="datetime" data-i18n="model.field_type_datetime">日期时间</option>
+                                <option value="select" data-i18n="model.field_type_select">下拉选择</option>
+                                <option value="radio" data-i18n="model.field_type_radio">单选框</option>
+                                <option value="checkbox" data-i18n="model.field_type_checkbox">复选框</option>
+                                <option value="image" data-i18n="model.field_type_image">图片上传</option>
+                                <option value="file" data-i18n="model.field_type_file">文件上传</option>
+                                <option value="switch" data-i18n="model.field_type_switch">开关</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" data-i18n="model.sort">排序</label>
+                            <input type="number" class="form-control" id="sort" value="0" placeholder="请输入排序数字" data-i18n-placeholder="model.sort_placeholder">
+                            <div class="form-text" data-i18n="model.sort_hint">数字越大越靠前</div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="isRequired">
+                                <label class="form-check-label" for="isRequired" data-i18n="model.field_required">必填字段</label>
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="isShow" checked>
+                                <label class="form-check-label" for="isShow" data-i18n="model.field_show">在表单中显示</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3" id="optionsField" style="display:none;">
+                        <label class="form-label" data-i18n="model.field_options">选项值</label>
+                        <textarea class="form-control" id="options" rows="3" placeholder="请输入选项值，每行一个，格式：值|标签" data-i18n-placeholder="model.field_options_placeholder"></textarea>
+                        <div class="form-text" data-i18n="model.field_options_hint">格式：value|label，例如：1|男</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="model.field_default">默认值</label>
+                        <input type="text" class="form-control" id="defaultValue" placeholder="请输入默认值" data-i18n-placeholder="model.field_default_placeholder">
+                        <div class="form-text" data-i18n="model.field_default_hint">字段的默认值</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="model.field_validate">验证规则</label>
+                        <input type="text" class="form-control" id="validateRule" placeholder="请输入验证规则" data-i18n-placeholder="model.field_validate_placeholder">
+                        <div class="form-text" data-i18n="model.field_validate_hint">例如：required|email</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="model.field_tips">提示信息</label>
+                        <input type="text" class="form-control" id="tips" placeholder="请输入字段提示信息" data-i18n-placeholder="model.field_tips_placeholder">
+                        <div class="form-text" data-i18n="model.field_tips_hint">显示在字段下方的提示文字</div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common.cancel">取消</button>
+                <button type="button" class="btn btn-primary" onclick="saveField()" data-i18n="common.save">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+var modelId = '{$id}';
+var currentPage = 1;
+var pageSize = 20;
+
+// ---- 获取 token ----
+// 构建带认证的请求头
+function authHeaders(extra) {
+    var headers = extra || {};
+    var csrf = getCsrfToken();
+    if (csrf) headers['X-CSRF-TOKEN'] = csrf;
+    headers['Accept'] = 'application/json';
+    return headers;
+}
+
+// ---- Toast 提示（已由 common.js 提供） ----
+
+// ---- 返回模型列表 ----
+function goBack() {
+    var iframe = null;
+    try { iframe = parent.document.getElementById('pageFrame'); } catch (e) {}
+    if (iframe) {
+        iframe.src = '/admin/model/index?v=' + Date.now();
+    } else {
+        window.top.location.href = '/admin/model/index';
+    }
+}
+
+// ---- 加载模型信息 ----
+function loadModelInfo() {
+    adminFetch('/admin/model/' + modelId)
+        .then(function(r) { return r; })
+        .then(function(result) {
+            if (result.code === 200) {
+                document.getElementById('modelTitle').textContent = '字段管理 - ' + result.data.name;
+                document.getElementById('modelSub').textContent = '模型：' + result.data.name + '（表名：' + result.data.table_name + '）';
+            }
+        })
+        .catch(function(err) { console.error('加载模型信息失败:', err); });
+}
+
+// ---- 加载字段列表 ----
+function loadFields() {
+    adminFetch('/admin/model-field/list/' + modelId)
+        .then(function(r) { return r; })
+        .then(function(result) {
+            if (result.code === 200) {
+                renderFieldList(result.data);
+            } else {
+                showToast(result.msg || '加载失败', 'danger')
+            }
+        })
+        .catch(function(err) {
+            document.getElementById('fieldList').innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;" class="text-muted">加载失败：' + err.message + '</td></tr>';
+        });
+}
+
+// ---- 渲染字段列表 ----
+function renderFieldList(fields) {
+    var tbody = document.getElementById('fieldList');
+    if (!fields || fields.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;" class="text-muted">暂无字段数据</td></tr>';
+        return;
+    }
+    var typeNames = {
+        'text': '单行文本', 'textarea': '多行文本', 'editor': '富文本', 'number': '数字',
+        'float': '浮点数', 'date': '日期', 'datetime': '日期时间', 'select': '下拉',
+        'radio': '单选', 'checkbox': '复选', 'image': '图片', 'file': '文件', 'switch': '开关'
+    };
+    var html = '';
+    for (var i = 0; i < fields.length; i++) {
+        var item = fields[i];
+        var typeClass = 'field-type-' + (item.field_type || '');
+        var typeName = typeNames[item.field_type] || item.field_type || '';
+        html += '<tr>' +
+            '<td>' + item.id + '</td>' +
+            '<td><strong>' + (item.field_label || item.field_name || '') + '</strong></td>' +
+            '<td><code style="font-size:12px;">' + (item.field_name || '') + '</code></td>' +
+            '<td><span class="field-type ' + typeClass + '">' + typeName + '</span></td>' +
+            '<td style="text-align:center;">' + (item.is_required ? '<span style="color:var(--color-error);">是</span>' : '否') + '</td>' +
+            '<td style="text-align:center;">' + (item.is_show ? '<span style="color:var(--color-success);">是</span>' : '<span style="color:var(--color-text-secondary);">否</span>') + '</td>' +
+            '<td style="text-align:center;">' + (item.sort || 0) + '</td>' +
+            '<td><div class="action-group">' +
+                '<button class="btn btn-sm btn-outline-primary btn-edit" data-id="' + item.id + '" title="编辑">编辑</button>' +
+                '<button class="btn btn-sm btn-outline-danger btn-delete" data-id="' + item.id + '" title="删除">删除</button>' +
+            '</div></td></tr>';
+    }
+    tbody.innerHTML = html;
+}
+
+// ---- 字段类型切换 ----
+function onFieldTypeChange() {
+    var fieldType = document.getElementById('fieldType').value;
+    document.getElementById('optionsField').style.display = (fieldType === 'select' || fieldType === 'radio' || fieldType === 'checkbox') ? 'block' : 'none';
+}
+
+// ---- 事件委托 ----
+document.getElementById('fieldList').addEventListener('click', function(e) {
+    var btn = e.target.closest('button');
+    if (!btn) return;
+    var id = btn.getAttribute('data-id');
+    if (!id) return;
+    if (btn.classList.contains('btn-edit')) {
+        openEditModal(id);
+    } else if (btn.classList.contains('btn-delete')) {
+        deleteField(id);
+    }
+});
+
+// ---- 弹窗 ----
+function openAddModal() {
+    document.getElementById('fieldId').value = '';
+    document.getElementById('fieldForm').reset();
+    document.getElementById('modalTitle').textContent = '添加字段';
+    document.getElementById('fieldNameDb').readOnly = false;
+    new bootstrap.Modal(document.getElementById('fieldModal')).show();
+}
+
+function openEditModal(id) {
+    adminFetch('/admin/model-field/detail/' + id)
+        .then(function(r) { return r; })
+        .then(function(result) {
+            if (result.code !== 200) { showToast(result.msg || '加载失败', 'danger'); return; }
+            var d = result.data;
+            document.getElementById('fieldId').value = d.id;
+            document.getElementById('fieldName').value = d.field_label || d.field_name || '';
+            document.getElementById('fieldNameDb').value = d.field_name || '';
+            document.getElementById('fieldNameDb').readOnly = true;
+            document.getElementById('fieldType').value = d.field_type;
+            document.getElementById('sort').value = d.sort || 0;
+            document.getElementById('isRequired').checked = d.is_required == 1;
+            document.getElementById('isShow').checked = d.is_show == 1;
+            document.getElementById('defaultValue').value = d.default_value || '';
+            document.getElementById('validateRule').value = d.validate_rule || '';
+            document.getElementById('tips').value = d.tips || '';
+            if (d.options) document.getElementById('options').value = d.options;
+            onFieldTypeChange();
+            document.getElementById('modalTitle').textContent = '编辑字段';
+            new bootstrap.Modal(document.getElementById('fieldModal')).show();
+        })
+        .catch(function() { showToast('网络错误', 'danger'); });
+}
+
+// ---- 保存字段 ----
+function saveField() {
+    var id = document.getElementById('fieldId').value;
+    var field_name = document.getElementById('fieldName').value.trim();
+    var field_name_db = document.getElementById('fieldNameDb').value.trim();
+    var field_type = document.getElementById('fieldType').value;
+    var options = document.getElementById('options').value.trim();
+
+    if (!field_name) { showToast('请输入字段名称', 'danger'); return; }
+    if (!field_name_db) { showToast('请输入字段名', 'danger'); return; }
+    if (!/^[a-z][a-z0-9_]*$/.test(field_name_db)) { showToast('字段名格式不正确', 'danger'); return; }
+    if ((field_type === 'select' || field_type === 'radio' || field_type === 'checkbox') && !options) {
+        showToast('请输入选项值', 'danger'); return;
+    }
+
+    var data = {
+        field_name: field_name,
+        field_name_db: field_name_db,
+        field_type: field_type,
+        sort: parseInt(document.getElementById('sort').value) || 0,
+        is_required: document.getElementById('isRequired').checked ? 1 : 0,
+        is_show: document.getElementById('isShow').checked ? 1 : 0,
+        default_value: document.getElementById('defaultValue').value.trim(),
+        validate_rule: document.getElementById('validateRule').value.trim(),
+        tips: document.getElementById('tips').value.trim(),
+        options: options
+    };
+
+    var url = id ? '/admin/model-field/update/' + id : '/admin/model-field/add/' + modelId;
+    var method = id ? 'PUT' : 'POST';
+    // 序列化为 x-www-form-urlencoded（ThinkPHP post() 只接受该格式）
+    var params = [];
+    for (var key in data) {
+        if (data.hasOwnProperty(key)) {
+            params.push(encodeURIComponent(key) + '=' + encodeURIComponent(data[key]));
+        }
+    }
+    fetch(url, {
+        method: method,
+        headers: authHeaders({ 'Content-Type': 'application/x-www-form-urlencoded' }),
+        body: params.join('&')
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast(id ? '更新成功' : '创建成功');
+            bootstrap.Modal.getInstance(document.getElementById('fieldModal')).hide();
+            loadFields();
+        } else {
+            showToast(result.msg || '加载失败', 'danger')
+        }
+    })
+    .catch(function() { showToast('网络错误', 'danger'); });
+}
+
+// ---- 删除字段 ----
+function deleteField(id) {
+    if (!confirm('确定要删除该字段吗？这将同时删除数据表中的对应字段！')) return;
+    adminFetch('/admin/model-field/delete/' + id, { method: 'DELETE' })
+    .then(function(r) { return r; })
+    .then(function(result) {
+        if (result.code === 200) { showToast('删除成功'); loadFields(); }
+        else { showToast(result.msg || '删除失败', 'danger'); }
+    })
+    .catch(function() { showToast('网络错误', 'danger'); });
+}
+
+// ---- 初始化 ----
+loadModelInfo();
+loadFields();
+</script>
+{/block}

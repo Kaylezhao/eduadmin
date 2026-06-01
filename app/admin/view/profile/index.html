@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人中心 - EduAdmin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="/static/admin/css/common.css?v=<?php echo filemtime(app()->getRootPath().'public/static/admin/css/common.css'); ?>" rel="stylesheet">
+    <style>
+        /* ========== Design Tokens ========== */
+        :root {
+            --p-primary:        #3b82f6;
+            --p-primary-hover:  #2563eb;
+            --p-primary-active: #1d4ed8;
+            --p-primary-bg:     #eff6ff;
+            --p-primary-border: #bfdbfe;
+            --p-bg-page:        #f1f5f9;
+            --p-bg-card:        #ffffff;
+            --p-bg-hover:       #f5f7fa;
+            --p-bg-elevated:    #ffffff;
+            --p-text:           #1d2129;
+            --p-text-secondary: #4e5969;
+            --p-text-tertiary:  #86909c;
+            --p-text-heading:   #0f172a;
+            --p-border:         #e5e8ef;
+            --p-border-light:   #f0f2f5;
+            --p-success:        #00b96b;
+            --p-warning:        #faad14;
+            --p-error:          #ff4d4f;
+            --p-radius-sm:      6px;
+            --p-radius-md:      8px;
+            --p-radius-lg:      12px;
+            --p-radius-xl:      16px;
+            --p-shadow-sm:      0 1px 2px rgba(0,0,0,.04);
+            --p-shadow-md:      0 4px 12px rgba(0,0,0,.06);
+            --p-shadow-lg:      0 8px 24px rgba(0,0,0,.08);
+            --p-font:           'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            --p-transition:     .2s cubic-bezier(.4,0,.2,1);
+            --p-sidebar-w:      300px;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: var(--p-font);
+            background: var(--p-bg-page);
+            color: var(--p-text);
+            font-size: 14px;
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ========== Layout Container ========== */
+        .profile-container {
+            display: flex;
+            gap: 20px;
+            align-items: flex-start;
+        }
+
+        /* ========== Left Sidebar ========== */
+        .profile-sidebar {
+            width: var(--p-sidebar-w);
+            flex-shrink: 0;
+        }
+        .sidebar-card {
+            background: var(--p-bg-card);
+            border-radius: var(--p-radius-xl);
+            box-shadow: var(--p-shadow-md);
+            overflow: hidden;
+            border: 1px solid var(--p-border);
+        }
+
+        /* Avatar Section */
+        .sidebar-avatar-section {
+            padding: 32px 24px 20px;
+            text-align: center;
+            background: linear-gradient(180deg, rgba(59,130,246,.04) 0%, transparent 100%);
+        }
+        .sidebar-avatar {
+            width: 88px; height: 88px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            display: inline-flex;
+            align-items: center; justify-content: center;
+            font-size: 34px; font-weight: 700; color: #fff;
+            box-shadow: 0 4px 20px rgba(59,130,246,.35);
+            letter-spacing: 1px;
+            margin-bottom: 14px;
+        }
+        .sidebar-name {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--p-text-heading);
+            margin: 0 0 4px;
+            line-height: 1.3;
+        }
+        .sidebar-dept {
+            font-size: 13px;
+            color: var(--p-text-tertiary);
+            margin: 0 0 10px;
+        }
+        .sidebar-role {
+            display: inline-block;
+            background: var(--p-primary-bg);
+            color: var(--p-primary);
+            font-size: 12px;
+            padding: 3px 14px;
+            border-radius: 12px;
+            font-weight: 600;
+            border: 1px solid var(--p-primary-border);
+        }
+
+        /* Divider */
+        .sidebar-divider {
+            height: 1px;
+            background: var(--p-border);
+            margin: 0 24px;
+        }
+
+        /* Info List */
+        .sidebar-info-list {
+            list-style: none;
+            padding: 16px 24px 24px;
+            margin: 0;
+        }
+        .sidebar-info-list li {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 0;
+            font-size: 13px;
+            color: var(--p-text-secondary);
+            border-bottom: 1px solid var(--p-border-light);
+        }
+        .sidebar-info-list li:last-child {
+            border-bottom: none;
+        }
+        .sidebar-info-list li i {
+            font-size: 16px;
+            color: var(--p-primary);
+            width: 20px;
+            text-align: center;
+            flex-shrink: 0;
+        }
+        .sidebar-info-list li .info-label {
+            flex-shrink: 0;
+            min-width: 60px;
+            color: var(--p-text-tertiary);
+        }
+        .sidebar-info-list li .info-value {
+            margin-left: auto;
+            text-align: right;
+            color: var(--p-text);
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 120px;
+        }
+
+        /* ========== Right Content ========== */
+        .profile-content {
+            flex: 1;
+            min-width: 0;
+        }
+        .content-card {
+            background: var(--p-bg-card);
+            border-radius: var(--p-radius-xl);
+            overflow: hidden;
+            box-shadow: var(--p-shadow-sm);
+            border: 1px solid var(--p-border);
+        }
+        .content-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 16px 32px;
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--p-text-heading);
+            border-bottom: 1px solid var(--p-border);
+            background: var(--p-bg-hover);
+        }
+        .content-header i { font-size: 17px; color: var(--p-primary); }
+        .content-body { padding: 32px; }
+
+        /* ========== Form ========== */
+        .form-label {
+            display: block;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--p-text-secondary);
+            margin-bottom: 6px;
+        }
+        .form-control, .form-select {
+            border-radius: var(--p-radius-sm);
+            border: 1px solid var(--p-border);
+            font-size: 14px;
+            padding: 9px 12px;
+            width: 100%;
+            transition: border-color var(--p-transition), box-shadow var(--p-transition);
+            font-family: var(--p-font);
+        }
+        .form-control:focus {
+            border-color: var(--p-primary);
+            box-shadow: 0 0 0 3px rgba(59,130,246,.12);
+            outline: none;
+        }
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .form-row.single { grid-template-columns: 1fr; }
+
+        /* ========== Button ========== */
+        .btn-primary {
+            background: var(--p-primary);
+            border-color: var(--p-primary);
+            border-radius: var(--p-radius-sm);
+            font-weight: 500;
+            padding: 9px 24px;
+            font-size: 14px;
+            font-family: var(--p-font);
+            transition: all var(--p-transition);
+        }
+        .btn-primary:hover {
+            background: var(--p-primary-hover);
+            border-color: var(--p-primary-hover);
+            box-shadow: 0 2px 8px rgba(59,130,246,.25);
+        }
+
+        /* ========== Toast ========== */
+        .toast-container {
+            position: fixed; top: 20px; right: 20px; z-index: 9999;
+        }
+        .custom-toast {
+            padding: 12px 20px;
+            border-radius: var(--p-radius-sm);
+            color: #fff;
+            font-size: 14px;
+            margin-bottom: 8px;
+            box-shadow: var(--p-shadow-lg);
+            animation: slideIn .3s ease;
+            display: flex; align-items: center; gap: 8px;
+            font-family: var(--p-font);
+        }
+        .custom-toast.success { background: var(--p-success); }
+        .custom-toast.error   { background: var(--p-error); }
+        .custom-toast.warning { background: var(--p-warning); color: #1d2129; }
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to   { transform: translateX(0); opacity: 1; }
+        }
+
+        /* ========== Spinner ========== */
+        .btn-loading { position: relative; pointer-events: none; }
+        .btn-loading::after {
+            content: '';
+            position: absolute;
+            width: 16px; height: 16px;
+            border: 2px solid rgba(255,255,255,.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin .6s linear infinite;
+            right: 12px; top: 50%;
+            margin-top: -8px;
+        }
+        .btn-primary.btn-loading { padding-right: 40px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ========== Dark Mode ========== */
+        [data-bs-theme="dark"] {
+            --p-primary:        #60a5fa;
+            --p-primary-hover:  #93c5fd;
+            --p-primary-active: #60a5fa;
+            --p-primary-bg:     #1e293b;
+            --p-primary-border: #334155;
+            --p-bg-page:        #0b1121;
+            --p-bg-card:        #111827;
+            --p-bg-hover:       #1a2332;
+            --p-bg-elevated:    #1a2332;
+            --p-text:           #e2e8f0;
+            --p-text-secondary: #94a3b8;
+            --p-text-tertiary:  #64748b;
+            --p-text-heading:   #f1f5f9;
+            --p-border:         #1e293b;
+            --p-border-light:   #1a2332;
+        }
+        [data-bs-theme="dark"] .sidebar-avatar-section {
+            background: linear-gradient(180deg, rgba(59,130,246,.08) 0%, transparent 100%);
+        }
+
+        /* ========== Responsive ========== */
+        @media (max-width: 768px) {
+            .profile-container {
+                flex-direction: column;
+                gap: 16px;
+            }
+            .profile-sidebar {
+                width: 100%;
+            }
+            .sidebar-card {
+                display: flex;
+                flex-wrap: wrap;
+            }
+            .sidebar-avatar-section {
+                padding: 20px;
+                display: flex;
+                align-items: center;
+                gap: 16px;
+                text-align: left;
+                flex: 1 1 100%;
+            }
+            .sidebar-avatar {
+                width: 64px; height: 64px;
+                font-size: 24px;
+                margin-bottom: 0;
+                flex-shrink: 0;
+            }
+            .sidebar-divider { display: none; }
+            .sidebar-info-list {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 0;
+                padding: 8px 20px 16px;
+                flex: 1 1 100%;
+            }
+            .sidebar-info-list li {
+                padding: 8px 0;
+                border-bottom: none;
+            }
+            .sidebar-info-list li .info-value {
+                max-width: 100px;
+            }
+            .form-row { grid-template-columns: 1fr; }
+            .content-body { padding: 20px 16px; }
+            .content-header { padding: 14px 20px; font-size: 14px; }
+        }
+        @media (max-width: 480px) {
+            .sidebar-info-list {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- ===== Layout Container ===== -->
+<div class="profile-container">
+
+    <!-- ===== Left Sidebar ===== -->
+    <aside class="profile-sidebar">
+        <div class="sidebar-card">
+            <!-- Avatar Section -->
+            <div class="sidebar-avatar-section">
+                <div class="sidebar-avatar" id="avatarDisplay">A</div>
+                <h3 class="sidebar-name" id="displayName" data-i18n="common.loading">加载中...</h3>
+                <p class="sidebar-dept" id="displayDept">-</p>
+                <span class="sidebar-role" id="displayRole">-</span>
+            </div>
+            <!-- Divider -->
+            <div class="sidebar-divider"></div>
+            <!-- Info List -->
+            <ul class="sidebar-info-list">
+                <li>
+                    <i class="bi bi-person"></i>
+                    <span class="info-label" data-i18n="profile.username">用户名</span>
+                    <span class="info-value" id="infoUsername">-</span>
+                </li>
+                <li>
+                    <i class="bi bi-envelope"></i>
+                    <span class="info-label" data-i18n="profile.email">邮箱</span>
+                    <span class="info-value" id="infoEmail">-</span>
+                </li>
+                <li>
+                    <i class="bi bi-phone"></i>
+                    <span class="info-label" data-i18n="profile.phone">手机号</span>
+                    <span class="info-value" id="infoPhone">-</span>
+                </li>
+                <li>
+                    <i class="bi bi-calendar-plus"></i>
+                    <span class="info-label" data-i18n="profile.register_time">注册时间</span>
+                    <span class="info-value" id="infoCreateTime">-</span>
+                </li>
+                <li>
+                    <i class="bi bi-clock-history"></i>
+                    <span class="info-label" data-i18n="profile.last_login">最后登录</span>
+                    <span class="info-value" id="infoLastLogin">-</span>
+                </li>
+                <li>
+                    <i class="bi bi-pc-display"></i>
+                    <span class="info-label" data-i18n="profile.login_ip">登录IP</span>
+                    <span class="info-value" id="infoLoginIp">-</span>
+                </li>
+            </ul>
+        </div>
+    </aside>
+
+    <!-- ===== Right Content ===== -->
+    <main class="profile-content">
+        <div class="content-card">
+            <div class="content-header">
+                <i class="bi bi-pencil-square"></i> <span data-i18n="profile.edit_profile">编辑资料</span>
+            </div>
+            <div class="content-body">
+                <form id="profileForm">
+                    <div class="form-row">
+                        <div>
+                            <label class="form-label" data-i18n="profile.nickname">昵称</label>
+                            <input type="text" class="form-control" id="editNickname" name="nickname" placeholder="请输入昵称" data-i18n-placeholder="profile.nickname_placeholder">
+                        </div>
+                        <div>
+                            <label class="form-label" data-i18n="profile.email">邮箱</label>
+                            <input type="email" class="form-control" id="editEmail" name="email" placeholder="请输入邮箱" data-i18n-placeholder="profile.email_placeholder">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div>
+                            <label class="form-label" data-i18n="profile.phone">手机号</label>
+                            <input type="tel" class="form-control" id="editPhone" name="phone" placeholder="请输入手机号" data-i18n-placeholder="profile.phone_placeholder">
+                        </div>
+                        <div>
+                            <label class="form-label" data-i18n="profile.avatar">头像</label>
+                            <div style="display:flex;align-items:center;gap:12px;margin-top:2px;">
+                                <img id="avatarPreview" src="" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid var(--p-border);display:none;flex-shrink:0;">
+                                <div style="flex:1;min-width:0;">
+                                    <input type="file" id="avatarFileInput" accept="image/*" style="display:none;" onchange="uploadAvatar(this)">
+                                    <button type="button" class="btn btn-outline-primary btn-sm" onclick="document.getElementById('avatarFileInput').click()" data-i18n="profile.select_image">
+                                        <i class="bi bi-upload"></i> 选择图片
+                                    </button>
+                                    <input type="hidden" id="editAvatar" name="avatar">
+                                    <div style="font-size:11px;color:var(--p-text-tertiary);margin-top:4px;" data-i18n="profile.avatar_hint">支持 JPG/PNG，自动上传</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="margin-top: 8px;">
+                        <button type="submit" class="btn btn-primary" id="btnSaveProfile" data-i18n="profile.save_changes">
+                            <i class="bi bi-check-lg"></i> 保存修改
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/static/admin/js/common.js?v=<?php echo filemtime(app()->getRootPath().'public/static/admin/js/common.js'); ?>"></script>
+<script src="/static/admin/js/app.js?v=<?php echo filemtime(app()->getRootPath().'public/static/admin/js/app.js'); ?>"></script>
+<script>
+'use strict';
+
+// ===== Toast =====
+function showToast(msg, type) {
+    type = type || 'success';
+    if (type === 'danger') type = 'error';
+    var iconMap = { success: 'bi-check-circle-fill', error: 'bi-x-circle-fill', warning: 'bi-exclamation-triangle-fill' };
+    var icon = iconMap[type] || 'bi-info-circle-fill';
+    var container = document.getElementById('toastContainer');
+    var toast = document.createElement('div');
+    toast.className = 'custom-toast ' + type;
+    toast.innerHTML = '<i class="bi ' + icon + '"></i> ' + msg;
+    container.appendChild(toast);
+    setTimeout(function() { toast.style.opacity = '0'; toast.style.transition = 'opacity .3s'; }, 2500);
+    setTimeout(function() { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 3000);
+}
+
+function setLoading(btn, loading) {
+    if (loading) { btn.classList.add('btn-loading'); btn.disabled = true; }
+    else { btn.classList.remove('btn-loading'); btn.disabled = false; }
+}
+
+// ===== Load User Info =====
+function loadUserInfo() {
+    adminFetch('/admin/user/info').then(function(res) {
+        if (res.code !== 200) {
+            showToast(res.message || '获取用户信息失败', 'danger');
+            return;
+        }
+        var u = res.data;
+        var name = u.nickname || u.username || '未知';
+        document.getElementById('displayName').textContent = name;
+        document.getElementById('avatarDisplay').textContent = name.charAt(0).toUpperCase();
+        document.getElementById('displayDept').textContent = u.dept_name || '-';
+        var roles = u.roles || [];
+        document.getElementById('displayRole').textContent = roles.length > 0 ? roles.join(', ') : '无角色';
+
+        document.getElementById('infoUsername').textContent = u.username || '-';
+        document.getElementById('infoEmail').textContent = u.email || '-';
+        document.getElementById('infoPhone').textContent = u.phone || '-';
+        document.getElementById('infoCreateTime').textContent = u.create_time || '-';
+        document.getElementById('infoLastLogin').textContent = u.last_login_time || '-';
+        document.getElementById('infoLoginIp').textContent = u.last_login_ip || '-';
+
+        document.getElementById('editNickname').value = u.nickname || '';
+        document.getElementById('editEmail').value = u.email || '';
+        document.getElementById('editPhone').value = u.phone || '';
+        document.getElementById('editAvatar').value = u.avatar || '';
+        // 头像预览
+        var preview = document.getElementById('avatarPreview');
+        if (u.avatar) {
+            preview.src = u.avatar;
+            preview.style.display = 'block';
+        } else {
+            preview.style.display = 'none';
+        }
+    }).catch(function() {
+        showToast('网络错误', 'danger');
+    });
+}
+
+// ===== Save Profile =====
+document.getElementById('profileForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    var btn = document.getElementById('btnSaveProfile');
+    setLoading(btn, true);
+    var data = {
+        nickname: document.getElementById('editNickname').value.trim(),
+        email: document.getElementById('editEmail').value.trim(),
+        phone: document.getElementById('editPhone').value.trim(),
+        avatar: document.getElementById('editAvatar').value.trim()
+    };
+    adminFetch('/admin/user/profile', { method: 'POST', body: JSON.stringify(data) })
+    .then(function(res) {
+        setLoading(btn, false);
+        if (res.code === 200) {
+            showToast('资料修改成功');
+            loadUserInfo();
+            try { parent.updateUserInfo && parent.updateUserInfo(); } catch(e) {}
+        } else {
+            showToast(res.message || '修改失败', 'danger');
+        }
+    }).catch(function() {
+        setLoading(btn, false);
+        showToast('网络错误', 'danger');
+    });
+});
+
+// ===== Avatar Upload =====
+function uploadAvatar(input) {
+    var file = input.files[0];
+    if (!file) return;
+
+    // 客户端预检
+    if (file.size > 5 * 1024 * 1024) { showToast('头像不能超过 5MB', 'warning'); input.value = ''; return; }
+    if (!/^image\/(jpeg|png|gif|webp)$/.test(file.type)) { showToast('仅支持 JPG/PNG/GIF/WebP 图片', 'warning'); input.value = ''; return; }
+
+    var formData = new FormData();
+    formData.append('file', file);
+
+    uploadFetch('/admin/attachment/upload', formData)
+    .then(function(result) {
+        if (result.code === 200 && result.data && result.data.url) {
+            document.getElementById('editAvatar').value = result.data.url;
+            var preview = document.getElementById('avatarPreview');
+            preview.src = result.data.url;
+            preview.style.display = 'block';
+            // 同步更新侧边栏头像
+            var sidebarAvatar = document.getElementById('avatarDisplay');
+            sidebarAvatar.innerHTML = '<img src="' + result.data.url + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">';
+            showToast('头像上传成功');
+        } else {
+            showToast(result.message || '头像上传失败', 'danger');
+        }
+    }).catch(function() {
+        showToast('网络错误', 'danger');
+    });
+
+    input.value = '';
+}
+
+// Init
+loadUserInfo();
+</script>
+</body>
+</html>

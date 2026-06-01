@@ -1,0 +1,4 @@
+<?php
+//000000000000
+ exit();?>
+a:25:{s:2:"id";s:3:"int";s:9:"parent_id";s:3:"int";s:4:"name";s:6:"string";s:4:"slug";s:6:"string";s:4:"type";s:6:"string";s:8:"model_id";s:3:"int";s:8:"template";s:6:"string";s:13:"list_template";s:6:"string";s:15:"detail_template";s:6:"string";s:9:"page_size";s:3:"int";s:9:"seo_title";s:6:"string";s:12:"seo_keywords";s:6:"string";s:15:"seo_description";s:6:"string";s:8:"url_rule";s:6:"string";s:11:"url_example";s:6:"string";s:9:"is_hidden";s:3:"int";s:11:"is_external";s:3:"int";s:12:"external_url";s:6:"string";s:4:"sort";s:3:"int";s:6:"status";s:3:"int";s:8:"settings";s:6:"string";s:11:"create_time";s:8:"datetime";s:11:"update_time";s:8:"datetime";s:3:"_pk";s:2:"id";s:8:"_autoinc";s:2:"id";}

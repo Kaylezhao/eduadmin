@@ -1,0 +1,218 @@
+{extend name="base" /}
+
+{block name="head"}
+<meta name="keywords" content="{$keywords|default=''}">
+<!-- Open Graph / Facebook -->
+<meta property="og:type" content="article">
+<meta property="og:title" content="{$title}">
+<meta property="og:description" content="{$description}">
+<meta property="og:url" content="{\app\common\service\UrlService::absolute(\app\common\service\UrlService::detail($content))}">
+<meta property="og:site_name" content="{$siteName}">
+{notempty name="content.thumb"}
+<meta property="og:image" content="{$content.thumb}">
+{/notempty}
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{$title}">
+<meta name="twitter:description" content="{$description}">
+{notempty name="content.thumb"}
+<meta name="twitter:image" content="{$content.thumb}">
+{/notempty}
+<!-- Canonical URL -->
+<link rel="canonical" href="{\app\common\service\UrlService::absolute(\app\common\service\UrlService::detail($content))}">
+<!-- JSON-LD 结构化数据 -->
+<script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "{$content.title}",
+    "description": "{$description}",
+    "datePublished": "{notempty name='content.published_at'}{$content.published_at}{/notempty}",
+    "dateModified": "{notempty name='content.update_time'}{$content.update_time}{else/}{notempty name='content.published_at'}{$content.published_at}{/notempty}{/notempty}",
+    "author": {
+        "@type": "Organization",
+        "name": "{$siteName}"
+    }
+    {notempty name="content.thumb"},
+    "image": "{$content.thumb}"
+    {/notempty}
+}
+</script>
+{/block}
+
+{block name="content"}
+<div class="article-detail-page">
+    <div class="container">
+        <div class="row">
+            <!-- 内容主体 -->
+            <div class="col-lg-8">
+                <article class="article-detail">
+                    <!-- 头部 -->
+                    <header class="article-header">
+                        <a href="{\app\common\service\UrlService::channel($channel['slug'])}" class="article-category-tag">{$channel.name}</a>
+                        <h1 class="article-title">{$content.title}</h1>
+                        <div class="article-meta-bar">
+                            <span class="meta-item">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                                {notempty name="content.published_at"}{$content.published_at|date='Y年m月d日'}{else/}-{/notempty}
+                            </span>
+                            <span class="meta-item">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                                {$content.views|default=0} 阅读
+                            </span>
+                            {notempty name="content.author"}
+                            <span class="meta-item">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                                {$content.author}
+                            </span>
+                            {/notempty}
+                            {notempty name="content.source"}
+                            <span class="meta-item">来源：{$content.source}</span>
+                            {/notempty}
+                        </div>
+                        {notempty name="content.description"}
+                        <div class="article-summary">
+                            {$content.description}
+                        </div>
+                        {/notempty}
+                    </header>
+
+                    <!-- 封面图 -->
+                    {notempty name="content.thumb"}
+                    <div class="article-cover">
+                        <img src="{$content.thumb}" alt="{$content.title}" class="img-fluid">
+                    </div>
+                    {/notempty}
+
+                    <!-- 正文 -->
+                    <div class="article-content">
+                        {$content.content|raw}
+                    </div>
+
+                    <!-- 标签 -->
+                    {notempty name="content.tags"}
+                    <div class="article-tags">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+                        {foreach name="content.tags" item="tag"}
+                        <a href="/tag/{$tag.slug}" class="tag-item">{$tag.name}</a>
+                        {/foreach}
+                    </div>
+                    {/notempty}
+
+                    <!-- 上下篇 -->
+                    <div class="article-nav">
+                        {notempty name="prevContent"}
+                        <a href="{\app\common\service\UrlService::detail($prevContent)}" class="article-nav-item prev">
+                            <span class="nav-direction">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                                上一篇
+                            </span>
+                            <span class="nav-title">{$prevContent.title}</span>
+                        </a>
+                        {else/}
+                        <div class="article-nav-item prev disabled">
+                            <span class="nav-direction">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                                没有了
+                            </span>
+                        </div>
+                        {/notempty}
+                        {notempty name="nextContent"}
+                        <a href="{\app\common\service\UrlService::detail($nextContent)}" class="article-nav-item next">
+                            <span class="nav-direction">
+                                下一篇
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                            </span>
+                            <span class="nav-title">{$nextContent.title}</span>
+                        </a>
+                        {else/}
+                        <div class="article-nav-item next disabled">
+                            <span class="nav-direction">
+                                没有了
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                            </span>
+                        </div>
+                        {/notempty}
+                    </div>
+
+                    <!-- 分享 -->
+                    <div class="article-share">
+                        <span class="share-label">分享到：</span>
+                        <button class="share-btn" onclick="copyLink()" title="复制链接">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>
+                            复制链接
+                        </button>
+                    </div>
+                </article>
+            </div>
+
+            <!-- 侧边栏 -->
+            <div class="col-lg-4">
+                <aside class="sidebar sticky-sidebar">
+                    <!-- 相关推荐 -->
+                    {notempty name="relatedList"}
+                    <div class="sidebar-widget">
+                        <h4 class="widget-title">相关推荐</h4>
+                        <div class="related-articles">
+                            {foreach name="relatedList" item="rel"}
+                            <a href="{\app\common\service\UrlService::detail($rel)}" class="related-item">
+                                <div class="related-thumb">
+                                    {notempty name="rel.thumb"}
+                                    <img src="{$rel.thumb}" alt="{$rel.title}">
+                                    {else}
+                                    <div class="related-thumb-placeholder"></div>
+                                    {/notempty}
+                                </div>
+                                <div class="related-info">
+                                    <h5>{$rel.title}</h5>
+                                    <span>{notempty name="rel.published_at"}{$rel.published_at|date='Y-m-d'}{/notempty}</span>
+                                </div>
+                            </a>
+                            {/foreach}
+                        </div>
+                    </div>
+                    {/notempty}
+
+                    <!-- 栏目导航 -->
+                    {notempty name="siblings"}
+                    <div class="sidebar-widget">
+                        <h4 class="widget-title">栏目导航</h4>
+                        <ul class="category-list">
+                            {foreach name="siblings" item="sib"}
+                            <li class="{if condition='$sib.id == $channel.id'}active{/if}">
+                                <a href="{\app\common\service\UrlService::channel($sib['slug'])}">{$sib.name}</a>
+                            </li>
+                            {/foreach}
+                        </ul>
+                    </div>
+                    {/notempty}
+
+                    <!-- 回到顶部 -->
+                    <div class="back-to-top" id="backToTop" onclick="window.scrollTo({top:0,behavior:'smooth'})">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 15l-6-6-6 6"/></svg>
+                    </div>
+                </aside>
+            </div>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="footer"}
+<script>
+function copyLink() {
+    navigator.clipboard.writeText(window.location.href).then(function() {
+        alert('链接已复制到剪贴板');
+    }).catch(function() {
+        prompt('请复制链接:', window.location.href);
+    });
+}
+
+window.addEventListener('scroll', function() {
+    var btn = document.getElementById('backToTop');
+    if (btn) {
+        btn.style.display = window.scrollY > 400 ? 'flex' : 'none';
+    }
+});
+</script>
+{/block}

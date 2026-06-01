@@ -1,0 +1,184 @@
+{extend name="iframe_layout" /}
+
+{block name="title"}<span data-i18n="log.operation_log">操作日志</span>{/block}
+
+{block name="content"}
+<!-- 筛选栏 -->
+<div class="filter-bar">
+    <div class="filter-item">
+        <span class="filter-label">关键词</span>
+        <input type="text" class="form-control form-control-sm" data-i18n-placeholder="log.search_placeholder" placeholder="搜索操作/内容/IP..." id="searchKeyword" style="min-width:180px;">
+    </div>
+    <div class="filter-item">
+        <span class="filter-label">时间</span>
+        <input type="date" class="form-control form-control-sm" id="searchStartTime" style="width:145px;" title="开始日期" data-i18n-title="log.start_time">
+        <span style="margin:0 4px;color:var(--color-text-tertiary);">—</span>
+        <input type="date" class="form-control form-control-sm" id="searchEndTime" style="width:145px;" title="结束日期" data-i18n-title="log.end_time">
+    </div>
+    <div class="filter-actions">
+        <button class="btn btn-primary btn-sm" onclick="loadData()"><i class="bi bi-search"></i> <span data-i18n="common.search">查询</span></button>
+        <button class="btn btn-default btn-sm" onclick="resetSearch()"><i class="bi bi-arrow-clockwise"></i> <span data-i18n="common.reset">重置</span></button>
+    </div>
+</div>
+
+<!-- 日志列表 -->
+<div class="ant-card">
+    <div class="ant-card-body" style="padding:0;">
+        <div class="cl-toolbar">
+            <div class="cl-toolbar-left">
+                <span style="font-size:13px;color:var(--color-text-secondary);">
+                    <span data-i18n="log.total_count">日志总数</span> <strong id="totalCount" style="color:var(--color-primary);">0</strong>
+                    &nbsp;|&nbsp; <span data-i18n="log.today_count">今日操作</span> <strong id="todayCount" style="color:var(--color-success);">0</strong>
+                </span>
+            </div>
+            <div class="cl-toolbar-right">
+                <button class="btn btn-danger btn-sm" onclick="clearLogs()">
+                    <i class="bi bi-trash3"></i> <span data-i18n="log.clear_logs">清空日志</span>
+                </button>
+            </div>
+        </div>
+        <table class="table table-hover cl-table" style="margin:0;">
+            <thead>
+                <tr>
+                    <th style="width:60px;" data-i18n="common.id">ID</th>
+                    <th style="width:80px;" data-i18n="log.operator">操作人</th>
+                    <th data-i18n="log.operation_desc">操作描述</th>
+                    <th data-i18n="log.detail_content">详细内容</th>
+                    <th style="width:120px;" data-i18n="log.ip">IP</th>
+                    <th style="width:150px;" data-i18n="log.operation_time">操作时间</th>
+                    <th style="width:80px;" data-i18n="common.actions">操作</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                <tr><td colspan="7" style="text-align:center;padding:40px;" class="text-muted" data-i18n="common.loading">加载中...</td></tr>
+            </tbody>
+        </table>
+        <div class="cl-pagination" id="pagination"></div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+var currentPage = 1;
+var pageSize = 20;
+// getToken / getMsg 已由 common.js 提供
+
+function loadData() {
+    var keyword = document.getElementById('searchKeyword').value;
+    var startTime = document.getElementById('searchStartTime').value;
+    var endTime = document.getElementById('searchEndTime').value;
+    var url = '/admin/log/list?page=' + currentPage + '&limit=' + pageSize;
+    if (keyword) url += '&keyword=' + encodeURIComponent(keyword);
+    if (startTime) url += '&start_time=' + startTime + ' 00:00:00';
+    if (endTime) url += '&end_time=' + endTime + ' 23:59:59';
+
+    adminFetch(url)
+    .then(function(r) { return r; })
+    .then(function(result) {
+        if (result.code === 200) {
+            renderTable(result.data.list || []);
+            renderPagination(result.data.total || 0);
+            document.getElementById('totalCount').textContent = result.data.total || 0;
+            // 计算今日操作数
+            var today = new Date().toISOString().split('T')[0];
+            var todayCount = 0;
+            (result.data.list || []).forEach(function(item) {
+                if (item.create_time && item.create_time.indexOf(today) === 0) todayCount++;
+            });
+            document.getElementById('todayCount').textContent = todayCount;
+        } else { showToast(result.msg || '加载失败', 'danger'); }
+    })
+    .catch(function(e) { showToast('网络错误', 'danger'); });
+}
+
+function renderTable(list) {
+    var tbody = document.getElementById('tableBody');
+    if (!list.length) { tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:40px;" class="text-muted" data-i18n="common.no_data">暂无数据</td></tr>'; return; }
+    var html = '';
+    for (var i = 0; i < list.length; i++) {
+        var item = list[i];
+        var adminName = '-';
+        if (item.admin && item.admin.nickname) adminName = item.admin.nickname;
+        else if (item.admin && item.admin.username) adminName = item.admin.username;
+        var title = item.title || '-';
+        var content = item.content || '-';
+        if (content.length > 50) content = content.substring(0, 50) + '...';
+        var createTime = item.create_time || '-';
+        if (createTime.length > 19) createTime = createTime.substring(0, 19);
+
+        html += '<tr>'
+            + '<td>' + item.id + '</td>'
+            + '<td>' + adminName + '</td>'
+            + '<td><span style="font-weight:500;">' + title + '</span></td>'
+            + '<td class="text-muted" style="font-size:13px;" title="' + (item.content || '').replace(/"/g, '&quot;') + '">' + content + '</td>'
+            + '<td><code style="font-size:12px;">' + (item.ip || '-') + '</code></td>'
+            + '<td>' + createTime + '</td>'
+            + '<td><button class="btn btn-sm btn-outline-danger" onclick="deleteLog(' + item.id + ')" data-i18n="common.delete">删除</button></td>'
+            + '</tr>';
+    }
+    tbody.innerHTML = html;
+}
+
+function renderPagination(total) {
+    var totalPages = Math.ceil(total / pageSize);
+    var container = document.getElementById('pagination');
+    var html = '<span class="cl-pagination-total">共 <strong>' + total + '</strong> 条</span>';
+    html += '<div class="cl-pagination-right">';
+    html += '<nav><ul class="pagination pagination-sm" style="margin:0;">';
+    html += '<li class="page-item ' + (currentPage <= 1 ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + (currentPage - 1) + ')"><i class="bi bi-chevron-left"></i></a></li>';
+    for (var i = 1; i <= totalPages; i++) {
+        if (i === 1 || i === totalPages || (i >= currentPage - 2 && i <= currentPage + 2)) {
+            html += '<li class="page-item ' + (i === currentPage ? 'active' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + i + ')">' + i + '</a></li>';
+        } else if (i === currentPage - 3 || i === currentPage + 3) {
+            html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+        }
+    }
+    html += '<li class="page-item ' + (currentPage >= totalPages ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + (currentPage + 1) + ')"><i class="bi bi-chevron-right"></i></a></li>';
+    html += '</ul></nav>';
+    html += '<select class="cl-page-size" onchange="changePageSize(this.value)">';
+    html += '<option value="20"' + (pageSize === 20 ? ' selected' : '') + '>20 / 页</option>';
+    html += '<option value="30"' + (pageSize === 30 ? ' selected' : '') + '>30 / 页</option>';
+    html += '<option value="50"' + (pageSize === 50 ? ' selected' : '') + '>50 / 页</option>';
+    html += '</select>';
+    html += '</div>';
+    container.innerHTML = html;
+}
+
+function goPage(p) { currentPage = p; loadData(); }
+function changePageSize(size) { pageSize = parseInt(size); currentPage = 1; loadData(); }
+function resetSearch() {
+    document.getElementById('searchKeyword').value = '';
+    document.getElementById('searchStartTime').value = '';
+    document.getElementById('searchEndTime').value = '';
+    currentPage = 1; loadData();
+}
+
+function deleteLog(id) {
+    if (!confirm('确定要删除该条日志吗？')) return;
+    adminFetch('/admin/log/' + id, { method: 'DELETE' })
+    .then(function(r) { return r; })
+    .then(function(result) {
+        if (result.code === 200) { showToast('删除成功', 'success'); loadData(); }
+        else { showToast(result.msg || '删除失败', 'danger'); }
+    });
+}
+
+function clearLogs() {
+    if (!confirm('确定要清空30天前的日志吗？此操作不可恢复！')) return;
+    adminFetch('/admin/log/clear', {
+        method: 'POST',
+        body: JSON.stringify({ days: 30 })
+    })
+    .then(function(r) { return r; })
+    .then(function(result) {
+        if (result.code === 200) { showToast('清空成功', 'success'); loadData(); }
+        else { showToast(getMsg(result), 'error'); }
+    });
+}
+
+// showToast 由 common.js 统一提供
+
+document.addEventListener('DOMContentLoaded', function() { loadData(); });
+</script>
+{/block}

@@ -1,0 +1,321 @@
+{extend name="iframe_layout" /}
+
+{block name="title"}客户案例管理{/block}
+
+{block name="style"}
+<style>
+.case-avatar-preview { width:48px; height:48px; border-radius:50%; object-fit:cover; border:2px solid var(--color-border-light); background:var(--color-bg-hover); }
+.case-avatar-preview.empty { display:flex; align-items:center; justify-content:center; color:var(--color-text-tertiary); font-size:20px; }
+.rating-stars { color:#faad14; font-size:14px; letter-spacing:1px; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="ant-card">
+    <div class="ant-card-body" style="padding:0;">
+        <div class="cl-toolbar">
+            <div class="cl-toolbar-left">
+                <span style="font-weight:600;font-size:14px;color:var(--color-text-heading);">客户案例</span>
+                <span style="font-size:12px;color:var(--color-text-secondary);margin-left:12px;">管理首页客户评价与案例展示</span>
+            </div>
+            <div class="cl-toolbar-right">
+                <button class="btn btn-primary btn-sm" onclick="openAdd()">
+                    <i class="bi bi-plus-lg"></i> 新增案例
+                </button>
+                <button class="btn btn-default btn-sm" onclick="loadData()" title="刷新">
+                    <i class="bi bi-arrow-repeat"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="filter-bar">
+            <div class="filter-item">
+                <span class="filter-label">关键词</span>
+                <input type="text" class="form-control form-control-sm" id="searchKeyword" placeholder="搜索客户/公司..." style="min-width:180px;">
+            </div>
+            <div class="filter-item">
+                <span class="filter-label">状态</span>
+                <select class="form-select form-select-sm" id="searchStatus" style="min-width:110px;">
+                    <option value="">全部</option>
+                    <option value="1">启用</option>
+                    <option value="0">禁用</option>
+                </select>
+            </div>
+            <div class="filter-actions">
+                <button class="btn btn-primary btn-sm" onclick="loadData()"><i class="bi bi-search"></i> 搜索</button>
+                <button class="btn btn-default btn-sm" onclick="resetSearch()"><i class="bi bi-arrow-clockwise"></i> 重置</button>
+            </div>
+        </div>
+
+        <table class="table table-hover cl-table">
+            <thead>
+                <tr>
+                    <th style="width:60px;">ID</th>
+                    <th style="width:60px;">头像</th>
+                    <th style="width:100px;">客户</th>
+                    <th style="width:120px;">公司</th>
+                    <th>评价内容</th>
+                    <th style="width:80px;">评分</th>
+                    <th style="width:60px;">排序</th>
+                    <th style="width:70px;">状态</th>
+                    <th style="width:180px;">操作</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                <tr><td colspan="9" style="text-align:center;padding:48px;"><span class="text-muted">加载中...</span></td></tr>
+            </tbody>
+        </table>
+        <div class="cl-pagination" id="pagination"></div>
+    </div>
+</div>
+
+<!-- Modal -->
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">新增客户案例</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editId">
+                <div class="mb-3">
+                    <label class="form-label">客户姓名 <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="editName" placeholder="如：张校长" maxlength="50">
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">公司/机构</label>
+                        <input type="text" class="form-control" id="editCompany" placeholder="如：新东方教育" maxlength="100">
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">职位</label>
+                        <input type="text" class="form-control" id="editPosition" placeholder="如：校区负责人" maxlength="50">
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">评价内容</label>
+                    <textarea class="form-control" id="editContent" rows="3" placeholder="客户评价原文..."></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">头像</label>
+                    <div style="display:flex;align-items:center;gap:12px;">
+                        <div id="avatarPreview" class="case-avatar-preview empty">
+                            <i class="bi bi-person"></i>
+                        </div>
+                        <div>
+                            <input type="hidden" id="editAvatar">
+                            <button class="btn btn-default btn-sm" onclick="triggerUpload()"><i class="bi bi-upload"></i> 上传头像</button>
+                            <button class="btn btn-default btn-sm" onclick="clearAvatar()" style="margin-left:4px;"><i class="bi bi-x"></i> 清除</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-4 mb-3">
+                        <label class="form-label">评分</label>
+                        <select class="form-select" id="editRating">
+                            <option value="5">5 星</option>
+                            <option value="4">4 星</option>
+                            <option value="3">3 星</option>
+                            <option value="2">2 星</option>
+                            <option value="1">1 星</option>
+                        </select>
+                    </div>
+                    <div class="col-4 mb-3">
+                        <label class="form-label">排序</label>
+                        <input type="number" class="form-control" id="editSort" value="0" min="0">
+                    </div>
+                    <div class="col-4 mb-3">
+                        <label class="form-label">状态</label>
+                        <select class="form-select" id="editStatus">
+                            <option value="1">启用</option>
+                            <option value="0">禁用</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" id="btnSave" onclick="doSave()">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<input type="file" id="uploadInput" accept="image/*" style="display:none;" onchange="uploadAvatar(this)">
+{/block}
+
+{block name="script"}
+<script>
+var currentPage = 1, pageSize = 15;
+var modal;
+
+document.addEventListener('DOMContentLoaded', function() {
+    modal = new bootstrap.Modal(document.getElementById('editModal'));
+    loadData();
+});
+
+function loadData() {
+    var keyword = document.getElementById('searchKeyword').value.trim();
+    var status = document.getElementById('searchStatus').value;
+    var params = 'page=' + currentPage + '&page_size=' + pageSize;
+    if (keyword) params += '&keyword=' + encodeURIComponent(keyword);
+    if (status !== '') params += '&status=' + status;
+
+    adminFetch('/admin/homepage/case/list?' + params)
+    .then(function(result) {
+        if (result.code === 200) {
+            renderTable(result.data.list || []);
+            renderPagination(result.data.total, result.data.page, result.data.page_size);
+        } else { showToast(result.message || '加载失败', 'danger'); }
+    }).catch(function() { showToast('网络错误', 'danger'); });
+}
+
+function renderTable(list) {
+    var html = '';
+    if (list.length === 0) {
+        html = '<tr><td colspan="9" style="text-align:center;padding:48px;"><span class="text-muted">暂无数据</span></td></tr>';
+    } else {
+        list.forEach(function(item) {
+            var avatarHtml = item.client_avatar
+                ? '<img src="' + escAttr(item.client_avatar) + '" class="case-avatar-preview">'
+                : '<div class="case-avatar-preview empty"><i class="bi bi-person"></i></div>';
+            var stars = '';
+            for (var i = 0; i < 5; i++) {
+                stars += i < item.rating ? '★' : '☆';
+            }
+            var statusTag = item.status == 1
+                ? '<span class="ant-tag ant-tag-green">启用</span>'
+                : '<span class="ant-tag ant-tag-orange">禁用</span>';
+            html += '<tr>';
+            html += '<td>' + item.id + '</td>';
+            html += '<td>' + avatarHtml + '</td>';
+            html += '<td><strong>' + escHtml(item.client_name) + '</strong></td>';
+            html += '<td>' + escHtml(item.company) + '</td>';
+            html += '<td style="max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + escAttr(item.content) + '">' + escHtml(item.content) + '</td>';
+            html += '<td><span class="rating-stars">' + stars + '</span></td>';
+            html += '<td><span class="sort-badge">' + item.sort + '</span></td>';
+            html += '<td>' + statusTag + '</td>';
+            html += '<td><div class="action-group" style="flex-wrap:nowrap;">';
+            html += '<button class="btn btn-sm btn-outline-primary" onclick="openEdit(' + item.id + ')"><i class="bi bi-pencil"></i> 编辑</button>';
+            html += '<button class="btn btn-sm btn-outline-danger" onclick="doDelete(' + item.id + ',\'' + escAttr(item.client_name) + '\')"><i class="bi bi-trash"></i> 删除</button>';
+            html += '</div></td></tr>';
+        });
+    }
+    document.getElementById('tableBody').innerHTML = html;
+}
+
+function renderPagination(total, page, size) {
+    var totalP = Math.ceil(total / size) || 1;
+    var el = document.getElementById('pagination');
+    if (totalP <= 1) { el.innerHTML = ''; return; }
+    var html = '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">';
+    html += '<span style="font-size:13px;color:var(--color-text-secondary);">共 <strong>' + total + '</strong> 条</span>';
+    html += '<nav><ul class="pagination pagination-sm mb-0">';
+    html += '<li class="page-item ' + (page <= 1 ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="if(' + page + '>1)goPage(' + (page-1) + ')">上一页</a></li>';
+    var start = Math.max(1, page - 2), end = Math.min(totalP, page + 2);
+    if (start > 1) { html += '<li class="page-item"><a class="page-link" href="javascript:void(0)" onclick="goPage(1)">1</a></li>'; if (start > 2) html += '<li class="page-item disabled"><span class="page-link">...</span></li>'; }
+    for (var i = start; i <= end; i++) html += '<li class="page-item ' + (i === page ? 'active' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + i + ')">' + i + '</a></li>';
+    if (end < totalP) { if (end < totalP - 1) html += '<li class="page-item disabled"><span class="page-link">...</span></li>'; html += '<li class="page-item"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + totalP + ')">' + totalP + '</a></li>'; }
+    html += '<li class="page-item ' + (page >= totalP ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="if(' + page + '<' + totalP + ')goPage(' + (page+1) + ')">下一页</a></li>';
+    html += '</ul></nav></div>';
+    el.innerHTML = html;
+}
+
+function goPage(p) { currentPage = p; loadData(); }
+function resetSearch() { document.getElementById('searchKeyword').value = ''; document.getElementById('searchStatus').value = ''; currentPage = 1; loadData(); }
+
+function openAdd() {
+    document.getElementById('editId').value = '';
+    document.getElementById('modalTitle').textContent = '新增客户案例';
+    document.getElementById('editName').value = '';
+    document.getElementById('editCompany').value = '';
+    document.getElementById('editPosition').value = '';
+    document.getElementById('editContent').value = '';
+    document.getElementById('editAvatar').value = '';
+    document.getElementById('editRating').value = '5';
+    document.getElementById('editSort').value = '0';
+    document.getElementById('editStatus').value = '1';
+    updateAvatarPreview('');
+    modal.show();
+}
+
+function openEdit(id) {
+    adminFetch('/admin/homepage/case/' + id)
+    .then(function(result) {
+        if (result.code === 200) {
+            var d = result.data;
+            document.getElementById('editId').value = d.id;
+            document.getElementById('modalTitle').textContent = '编辑客户案例';
+            document.getElementById('editName').value = d.client_name || '';
+            document.getElementById('editCompany').value = d.company || '';
+            document.getElementById('editPosition').value = d.position || '';
+            document.getElementById('editContent').value = d.content || '';
+            document.getElementById('editAvatar').value = d.client_avatar || '';
+            document.getElementById('editRating').value = String(d.rating);
+            document.getElementById('editSort').value = d.sort || 0;
+            document.getElementById('editStatus').value = String(d.status);
+            updateAvatarPreview(d.client_avatar);
+            modal.show();
+        } else { showToast(result.message || '加载失败', 'danger'); }
+    }).catch(function() { showToast('网络错误', 'danger'); });
+}
+
+function doSave() {
+    var id = document.getElementById('editId').value;
+    var name = document.getElementById('editName').value.trim();
+    if (!name) { showToast('请输入客户姓名', 'warning'); return; }
+    var data = {
+        client_name: name,
+        company: document.getElementById('editCompany').value.trim(),
+        position: document.getElementById('editPosition').value.trim(),
+        content: document.getElementById('editContent').value.trim(),
+        client_avatar: document.getElementById('editAvatar').value.trim(),
+        rating: parseInt(document.getElementById('editRating').value),
+        sort: parseInt(document.getElementById('editSort').value) || 0,
+        status: parseInt(document.getElementById('editStatus').value)
+    };
+    var url = id ? '/admin/homepage/case/' + id : '/admin/homepage/case';
+    var method = id ? 'PUT' : 'POST';
+    var btn = document.getElementById('btnSave');
+    btn.disabled = true; btn.textContent = '保存中...';
+    adminFetch(url, { method: method, body: JSON.stringify(data) })
+    .then(function(result) {
+        btn.disabled = false; btn.textContent = '保存';
+        if (result.code === 200) { modal.hide(); showToast(id ? '更新成功' : '添加成功'); loadData(); }
+        else { showToast(result.message || '操作失败', 'danger'); }
+    }).catch(function() { btn.disabled = false; btn.textContent = '保存'; showToast('网络错误', 'danger'); });
+}
+
+function doDelete(id, name) {
+    if (!confirm('确定要删除「' + name + '」吗？')) return;
+    adminFetch('/admin/homepage/case/' + id, { method: 'DELETE' })
+    .then(function(result) { if (result.code === 200) { showToast('删除成功'); loadData(); } else { showToast(result.message || '删除失败', 'danger'); } })
+    .catch(function() { showToast('网络错误', 'danger'); });
+}
+
+function triggerUpload() { document.getElementById('uploadInput').click(); }
+function uploadAvatar(input) {
+    var file = input.files[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) { showToast('头像不能超过 2MB', 'warning'); input.value = ''; return; }
+    if (!/^image\/(jpeg|png|gif|webp)/.test(file.type)) { showToast('仅支持 JPG/PNG/GIF/WebP', 'warning'); input.value = ''; return; }
+    var formData = new FormData(); formData.append('file', file);
+    uploadFetch('/admin/attachment/upload', formData)
+    .then(function(result) {
+        if (result.code === 200 && result.data && result.data.url) { document.getElementById('editAvatar').value = result.data.url; updateAvatarPreview(result.data.url); }
+        else { showToast(result.message || '上传失败', 'danger'); }
+    }).catch(function() { showToast('网络错误', 'danger'); });
+    input.value = '';
+}
+function clearAvatar() { document.getElementById('editAvatar').value = ''; updateAvatarPreview(''); }
+function updateAvatarPreview(url) {
+    var preview = document.getElementById('avatarPreview');
+    if (url) { preview.innerHTML = '<img src="' + escAttr(url) + '" class="case-avatar-preview">'; preview.className = ''; }
+    else { preview.innerHTML = '<i class="bi bi-person"></i>'; preview.className = 'case-avatar-preview empty'; }
+}
+
+function escHtml(str) { if (!str) return ''; var div = document.createElement('div'); div.textContent = str; return div.innerHTML; }
+function escAttr(str) { if (!str) return ''; return str.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+</script>
+{/block}

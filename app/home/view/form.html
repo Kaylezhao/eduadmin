@@ -1,0 +1,562 @@
+{extend name="iframe_layout" /}
+
+{block name="title"}{$id > 0 ? '编辑' : '添加'}{$model.name}{/block}
+
+{block name="style"}
+<style>
+    .form-section {
+        background: var(--color-bg-container);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-card);
+        margin-bottom: 20px;
+    }
+    .form-section-header {
+        padding: 14px 20px;
+        border-bottom: 1px solid var(--color-border);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+        font-size: 14px;
+        color: var(--color-text);
+    }
+    .form-section-body { padding: 20px; }
+
+    /* 图片上传预览 */
+    .img-upload-wrap {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+    }
+    .img-preview-box {
+        width: 100px;
+        height: 100px;
+        border: 2px dashed var(--color-border);
+        border-radius: var(--radius-md);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        background: var(--color-bg-layout);
+        flex-shrink: 0;
+        cursor: pointer;
+        transition: border-color .2s;
+    }
+    .img-preview-box:hover { border-color: var(--color-primary); }
+    .img-preview-box img { width: 100%; height: 100%; object-fit: cover; }
+    .img-preview-box .img-placeholder { color: var(--color-text-secondary); font-size: 12px; text-align: center; }
+
+    /* 富文本编辑器（简化版textarea） */
+    .editor-wrap { border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+    .editor-toolbar {
+        display: flex;
+        gap: 4px;
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--color-border);
+        background: var(--color-bg-layout);
+        border-radius: var(--radius-md) var(--radius-md) 0 0;
+        flex-wrap: wrap;
+    }
+    .editor-toolbar button {
+        padding: 3px 8px;
+        font-size: 12px;
+        border: 1px solid var(--color-border);
+        border-radius: 4px;
+        background: var(--color-bg-container);
+        cursor: pointer;
+        color: var(--color-text);
+    }
+    .editor-toolbar button:hover { background: var(--color-primary-bg); border-color: var(--color-primary); }
+    .editor-content { min-height: 280px; padding: 12px; outline: none; line-height: 1.8; font-size: 14px; }
+    .editor-content:focus { box-shadow: none; }
+
+    /* 开关组件 */
+    .switch-field { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+
+    .field-tips { font-size: 12px; color: var(--color-text-secondary); margin-top: 4px; }
+    .required-mark { color: #ff4d4f; margin-left: 2px; }
+
+    /* 固定底部操作栏 */
+    .action-bar {
+        position: sticky;
+        bottom: 0;
+        background: var(--color-bg-container);
+        border-top: 1px solid var(--color-border);
+        padding: 14px 20px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        z-index: 100;
+        box-shadow: 0 -2px 8px rgba(0,0,0,.06);
+    }
+
+    .loading-state {
+        text-align: center;
+        padding: 80px 20px;
+        color: var(--color-text-secondary);
+    }
+</style>
+{/block}
+
+{block name="content"}
+
+<!-- 页面头部 -->
+<div class="page-header">
+    <div>
+        <h1 class="page-header-title" id="formTitle">{$id > 0 ? '编辑' : '添加'}{$model.name}</h1>
+        <p class="page-header-sub">模型：{$model.name} · 表名：<code>{$model.table_name}</code></p>
+    </div>
+    <div class="page-header-actions">
+        <button class="btn btn-default btn-sm" id="btnBack">
+            <i class="bi bi-arrow-left"></i> 返回列表
+        </button>
+    </div>
+</div>
+
+<!-- 动态表单区 -->
+<div id="formContainer">
+    <div class="loading-state">
+        <i class="bi bi-hourglass-split" style="font-size:36px;opacity:0.4;display:block;margin-bottom:12px;"></i>
+        正在加载字段配置...
+    </div>
+</div>
+
+<!-- 固定底部操作栏 -->
+<div class="action-bar">
+    <button class="btn btn-primary" id="btnSave"><i class="bi bi-check-lg"></i> 保存</button>
+    <button class="btn btn-default" id="btnSaveAndBack"><i class="bi bi-check2-all"></i> 保存并返回</button>
+    <button class="btn btn-default" id="btnCancel">取消</button>
+    <span id="saveStatus" style="font-size:13px;color:var(--color-text-secondary);"></span>
+</div>
+
+{/block}
+
+{block name="script"}
+<script>
+(function() {
+    var MODEL_ID = {$model.id};
+    var MODEL_NAME = '{$model.name}';
+    var CONTENT_ID = {$id};  // 0 = 添加模式
+    var fields = [];
+    var isEdit = CONTENT_ID > 0;
+
+    // ============ 工具函数 ============
+    function getToken() { return getCsrfToken(); }
+    function showToast(msg, type) {
+        type = type || 'success';
+        var t = document.createElement('div');
+        t.className = 'alert alert-' + (type === 'success' ? 'success' : 'danger') + ' alert-dismissible fade show';
+        t.style.cssText = 'position:fixed;top:20px;right:20px;z-index:9999;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,.15);';
+        t.innerHTML = msg + '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
+        document.body.appendChild(t);
+        setTimeout(function() { t.remove(); }, 3000);
+    }
+    function setStatus(msg, type) {
+        var el = document.getElementById('saveStatus');
+        el.textContent = msg;
+        el.style.color = type === 'error' ? '#ff4d4f' : (type === 'success' ? '#52c41a' : 'var(--color-text-secondary)');
+    }
+    function api(url, method, data, cb) {
+        var opts = { method: method || 'GET', headers: { 'X-CSRF-TOKEN': getCsrfToken() } };
+        if (data && (method === 'POST' || method === 'PUT')) {
+            opts.headers['Content-Type'] = 'application/json';
+            opts.body = JSON.stringify(data);
+        }
+        fetch(url, opts)
+            .then(function(r) {
+                if (r.status === 401) { window.top.location.href = '/admin/login'; return; }
+                return r.json();
+            })
+            .then(function(res) { if (res) cb(null, res); })
+            .catch(function(e) { cb(e, null); });
+    }
+    function goBack() {
+        // 刷新父框架内容列表，并跳转回列表页
+        try {
+            window.top.document.querySelector('#mainFrame').src = '/admin/content/' + MODEL_ID;
+        } catch(e) {
+            window.history.back();
+        }
+    }
+
+    // ============ 初始化 ============
+    function init() {
+        api('/admin/content/' + MODEL_ID + '/model-info', 'GET', null, function(err, res) {
+            if (err || res.code !== 200) {
+                document.getElementById('formContainer').innerHTML = '<div class="loading-state" style="color:#ff4d4f;"><i class="bi bi-exclamation-circle" style="font-size:36px;display:block;margin-bottom:12px;"></i>字段配置加载失败</div>';
+                return;
+            }
+            fields = res.data.fields || [];
+            renderForm();
+            if (isEdit) loadContent();
+        });
+    }
+
+    // ============ 渲染动态表单 ============
+    function renderForm() {
+        if (!fields.length) {
+            document.getElementById('formContainer').innerHTML =
+                '<div class="loading-state"><i class="bi bi-inbox" style="font-size:36px;opacity:0.3;display:block;margin-bottom:12px;"></i>该模型尚未配置字段，<a href="/admin/model" target="_top">去配置字段</a></div>';
+            return;
+        }
+
+        // 按分组或默认分到一组
+        var html = '<div class="form-section"><div class="form-section-header"><i class="bi bi-pencil-square"></i> 内容信息</div><div class="form-section-body"><div class="row">';
+        var colClass = fields.length > 4 ? 'col-md-6' : 'col-12';
+
+        fields.forEach(function(f) {
+            if (!f.is_show) return;
+            var fullWidth = ['editor', 'textarea'].indexOf(f.field_type) >= 0;
+            var wrapClass = fullWidth ? 'col-12' : colClass;
+            html += '<div class="' + wrapClass + ' mb-4">';
+            html += renderField(f);
+            html += '</div>';
+        });
+
+        html += '</div></div></div>';
+        document.getElementById('formContainer').innerHTML = html;
+        bindFieldEvents();
+    }
+
+    // ============ 渲染单个字段 ============
+    function renderField(f) {
+        var label = f.field_label || f.field_name;
+        var required = f.is_required ? '<span class="required-mark">*</span>' : '';
+        var tips = f.tips ? '<div class="field-tips">' + f.tips + '</div>' : '';
+        var fieldId = 'field_' + f.field_name;
+        var html = '<label class="form-label" for="' + fieldId + '">' + label + required + '</label>';
+
+        switch (f.field_type) {
+            case 'text':
+                html += '<input type="text" class="form-control" id="' + fieldId + '" name="' + f.field_name + '" placeholder="' + (f.tips || '请输入' + label) + '" value="' + (f.default_value || '') + '">';
+                break;
+
+            case 'number':
+            case 'float':
+                html += '<input type="number" class="form-control" id="' + fieldId + '" name="' + f.field_name + '" step="' + (f.field_type === 'float' ? '0.01' : '1') + '" value="' + (f.default_value || 0) + '">';
+                break;
+
+            case 'textarea':
+                html += '<textarea class="form-control" id="' + fieldId + '" name="' + f.field_name + '" rows="4" placeholder="' + (f.tips || '请输入' + label) + '">' + (f.default_value || '') + '</textarea>';
+                break;
+
+            case 'editor':
+                html += renderEditor(f, fieldId);
+                break;
+
+            case 'date':
+                html += '<input type="date" class="form-control" id="' + fieldId + '" name="' + f.field_name + '" value="' + (f.default_value || '') + '">';
+                break;
+
+            case 'datetime':
+                html += '<input type="datetime-local" class="form-control" id="' + fieldId + '" name="' + f.field_name + '" value="' + (f.default_value || '') + '">';
+                break;
+
+            case 'select':
+                html += renderSelect(f, fieldId, false);
+                break;
+
+            case 'radio':
+                html += renderRadio(f, fieldId);
+                break;
+
+            case 'checkbox':
+                html += renderCheckbox(f, fieldId);
+                break;
+
+            case 'switch':
+                html = '<div class="switch-field">' +
+                    '<div class="form-check form-switch">' +
+                    '<input class="form-check-input" type="checkbox" id="' + fieldId + '" name="' + f.field_name + '" role="switch">' +
+                    '<label class="form-check-label" for="' + fieldId + '">' + label + (f.is_required ? '<span class="required-mark">*</span>' : '') + '</label>' +
+                    '</div></div>';
+                return html + tips;  // switch 自带label，提前返回
+
+            case 'image':
+                html += renderImageUpload(f, fieldId);
+                break;
+
+            case 'file':
+                html += '<div class="input-group">' +
+                    '<input type="text" class="form-control" id="' + fieldId + '" name="' + f.field_name + '" placeholder="文件URL或上传后填入">' +
+                    '<button class="btn btn-outline-secondary btn-sm" type="button" onclick="alert(\'请在系统附件管理中上传文件，再将URL复制到此处\')">上传</button>' +
+                    '</div>';
+                break;
+
+            default:
+                html += '<input type="text" class="form-control" id="' + fieldId + '" name="' + f.field_name + '">';
+        }
+
+        return html + tips;
+    }
+
+    function renderEditor(f, fieldId) {
+        return '<div class="editor-wrap">' +
+            '<div class="editor-toolbar">' +
+            '<button type="button" onclick="execCmd(\'bold\')"><b>B</b></button>' +
+            '<button type="button" onclick="execCmd(\'italic\')"><i>I</i></button>' +
+            '<button type="button" onclick="execCmd(\'underline\')"><u>U</u></button>' +
+            '<button type="button" onclick="execCmd(\'insertUnorderedList\')">· 列表</button>' +
+            '<button type="button" onclick="execCmd(\'insertOrderedList\')">1. 列表</button>' +
+            '<button type="button" onclick="insertLink()">链接</button>' +
+            '<button type="button" onclick="execCmd(\'removeFormat\')">清除格式</button>' +
+            '</div>' +
+            '<div class="editor-content" id="' + fieldId + '" contenteditable="true" data-field="' + f.field_name + '"></div>' +
+            '<input type="hidden" id="' + fieldId + '_hidden" name="' + f.field_name + '">' +
+            '</div>';
+    }
+
+    function renderSelect(f, fieldId, multiple) {
+        var opts = parseOptions(f.options);
+        var html = '<select class="form-select" id="' + fieldId + '" name="' + f.field_name + '" ' + (multiple ? 'multiple' : '') + '>';
+        if (!multiple) html += '<option value="">— 请选择 —</option>';
+        opts.forEach(function(o) {
+            html += '<option value="' + o.value + '">' + o.label + '</option>';
+        });
+        html += '</select>';
+        return html;
+    }
+
+    function renderRadio(f, fieldId) {
+        var opts = parseOptions(f.options);
+        var html = '<div class="d-flex flex-wrap gap-3" id="' + fieldId + '">';
+        opts.forEach(function(o) {
+            var rid = fieldId + '_' + o.value;
+            html += '<div class="form-check">' +
+                '<input class="form-check-input" type="radio" name="' + f.field_name + '" id="' + rid + '" value="' + o.value + '">' +
+                '<label class="form-check-label" for="' + rid + '">' + o.label + '</label>' +
+                '</div>';
+        });
+        html += '</div>';
+        return html;
+    }
+
+    function renderCheckbox(f, fieldId) {
+        var opts = parseOptions(f.options);
+        var html = '<div class="d-flex flex-wrap gap-3" id="' + fieldId + '_wrap">';
+        opts.forEach(function(o) {
+            var cid = fieldId + '_' + o.value;
+            html += '<div class="form-check">' +
+                '<input class="form-check-input" type="checkbox" name="' + f.field_name + '[]" id="' + cid + '" value="' + o.value + '">' +
+                '<label class="form-check-label" for="' + cid + '">' + o.label + '</label>' +
+                '</div>';
+        });
+        html += '</div>';
+        return html;
+    }
+
+    function renderImageUpload(f, fieldId) {
+        return '<div class="img-upload-wrap">' +
+            '<div class="img-preview-box" id="' + fieldId + '_preview" onclick="triggerImgUpload(\'' + fieldId + '\')">' +
+            '<div class="img-placeholder"><i class="bi bi-image" style="font-size:28px;opacity:.4;display:block;"></i><span>点击上传</span></div>' +
+            '</div>' +
+            '<div style="flex:1;">' +
+            '<input type="text" class="form-control mb-2" id="' + fieldId + '" name="' + f.field_name + '" placeholder="图片URL（可直接填入或上传后自动填入）">' +
+            '<input type="file" id="' + fieldId + '_file" style="display:none;" accept="image/*" onchange="previewImg(this, \'' + fieldId + '\')">' +
+            '<button type="button" class="btn btn-sm btn-default" onclick="triggerImgUpload(\'' + fieldId + '\')"><i class="bi bi-upload"></i> 选择图片</button>' +
+            '<div class="field-tips">支持 JPG/PNG/GIF，建议 800×600 以上</div>' +
+            '</div>' +
+            '</div>';
+    }
+
+    function parseOptions(optStr) {
+        if (!optStr) return [];
+        return optStr.split('\n').map(function(line) {
+            line = line.trim();
+            if (!line) return null;
+            var parts = line.split('|');
+            return { value: parts[0] || '', label: parts[1] || parts[0] || '' };
+        }).filter(Boolean);
+    }
+
+    // ============ 编辑器工具函数 ============
+    window.execCmd = function(cmd) { document.execCommand(cmd, false, null); };
+    window.insertLink = function() {
+        var url = prompt('请输入链接地址:', 'https://');
+        if (url) document.execCommand('createLink', false, url);
+    };
+    window.triggerImgUpload = function(fieldId) {
+        document.getElementById(fieldId + '_file').click();
+    };
+    window.previewImg = function(input, fieldId) {
+        var file = input.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function(e) {
+            var preview = document.getElementById(fieldId + '_preview');
+            preview.innerHTML = '<img src="' + e.target.result + '">';
+            // 这里可接入真实上传API，暂时只做本地预览
+            // document.getElementById(fieldId).value = 上传后的URL;
+            showToast('图片已预览（请通过附件管理上传后填入URL）', 'success');
+        };
+        reader.readAsDataURL(file);
+    };
+
+    // ============ 绑定编辑器同步 ============
+    function bindFieldEvents() {
+        // 同步 contenteditable 到 hidden input
+        document.querySelectorAll('.editor-content').forEach(function(el) {
+            var fieldName = el.getAttribute('data-field');
+            var hidden = document.getElementById('field_' + fieldName + '_hidden');
+            el.addEventListener('input', function() {
+                if (hidden) hidden.value = el.innerHTML;
+            });
+        });
+        // 图片URL输入框同步预览
+        fields.forEach(function(f) {
+            if (f.field_type !== 'image') return;
+            var input = document.getElementById('field_' + f.field_name);
+            if (!input) return;
+            input.addEventListener('input', function() {
+                var preview = document.getElementById('field_' + f.field_name + '_preview');
+                if (preview) {
+                    if (this.value) {
+                        preview.innerHTML = '<img src="' + this.value + '" onerror="this.parentNode.innerHTML=\'<div class=img-placeholder><i class=bi-image style=font-size:28px;opacity:.4;display:block></i><span>图片加载失败</span></div>\'">';
+                    } else {
+                        preview.innerHTML = '<div class="img-placeholder"><i class="bi bi-image" style="font-size:28px;opacity:.4;display:block;"></i><span>点击上传</span></div>';
+                    }
+                }
+            });
+        });
+    }
+
+    // ============ 加载内容（编辑模式）============
+    function loadContent() {
+        api('/admin/content/' + MODEL_ID + '/detail/' + CONTENT_ID, 'GET', null, function(err, res) {
+            if (err || res.code !== 200) { showToast('内容加载失败', 'error'); return; }
+            var d = res.data;
+            fields.forEach(function(f) {
+                if (!f.is_show) return;
+                var val = d[f.field_name];
+                if (val === undefined || val === null) return;
+                var el = document.getElementById('field_' + f.field_name);
+
+                switch (f.field_type) {
+                    case 'switch':
+                        if (el) el.checked = (val == 1 || val === true);
+                        break;
+                    case 'editor':
+                        var editorEl = el;
+                        if (editorEl) {
+                            editorEl.innerHTML = val;
+                            var hidden = document.getElementById('field_' + f.field_name + '_hidden');
+                            if (hidden) hidden.value = val;
+                        }
+                        break;
+                    case 'checkbox':
+                        var vals = String(val).split(',');
+                        vals.forEach(function(v) {
+                            var cb = document.querySelector('input[name="' + f.field_name + '[]"][value="' + v + '"]');
+                            if (cb) cb.checked = true;
+                        });
+                        break;
+                    case 'radio':
+                        var rb = document.querySelector('input[name="' + f.field_name + '"][value="' + val + '"]');
+                        if (rb) rb.checked = true;
+                        break;
+                    case 'image':
+                        if (el) {
+                            el.value = val;
+                            el.dispatchEvent(new Event('input'));
+                        }
+                        break;
+                    default:
+                        if (el) el.value = val;
+                }
+            });
+        });
+    }
+
+    // ============ 收集表单数据 ============
+    function collectData() {
+        var data = {};
+        var errors = [];
+
+        fields.forEach(function(f) {
+            if (!f.is_show) return;
+            var val;
+            var el = document.getElementById('field_' + f.field_name);
+
+            switch (f.field_type) {
+                case 'switch':
+                    val = el ? (el.checked ? 1 : 0) : 0;
+                    break;
+                case 'editor':
+                    var hidden = document.getElementById('field_' + f.field_name + '_hidden');
+                    // 优先取 hidden，否则取 contenteditable 内容
+                    val = hidden ? hidden.value : (el ? el.innerHTML : '');
+                    break;
+                case 'checkbox':
+                    var checked = document.querySelectorAll('input[name="' + f.field_name + '[]"]:checked');
+                    val = Array.from(checked).map(function(c) { return c.value; }).join(',');
+                    break;
+                case 'radio':
+                    var rb = document.querySelector('input[name="' + f.field_name + '"]:checked');
+                    val = rb ? rb.value : '';
+                    break;
+                default:
+                    val = el ? el.value : '';
+            }
+
+            if (f.is_required && (val === '' || val === null || val === undefined)) {
+                errors.push((f.field_label || f.field_name) + ' 不能为空');
+            }
+
+            data[f.field_name] = val;
+        });
+
+        return { data: data, errors: errors };
+    }
+
+    // ============ 保存 ============
+    function doSave(andBack) {
+        var result = collectData();
+        if (result.errors.length) {
+            showToast(result.errors[0], 'error');
+            return;
+        }
+
+        var url, method;
+        if (isEdit) {
+            url = '/admin/content/' + MODEL_ID + '/' + CONTENT_ID;
+            method = 'PUT';
+        } else {
+            url = '/admin/content/' + MODEL_ID;
+            method = 'POST';
+        }
+
+        var btnSave = document.getElementById('btnSave');
+        btnSave.disabled = true;
+        setStatus('保存中...', 'info');
+
+        api(url, method, result.data, function(err, res) {
+            btnSave.disabled = false;
+            if (res && res.code === 200) {
+                showToast(isEdit ? '更新成功' : '创建成功');
+                setStatus('已保存', 'success');
+                if (!isEdit && res.data && res.data.id) {
+                    // 添加模式：保存后切换为编辑模式
+                    CONTENT_ID = res.data.id;
+                    isEdit = true;
+                    document.getElementById('formTitle').textContent = '编辑' + MODEL_NAME;
+                }
+                if (andBack) setTimeout(goBack, 500);
+            } else {
+                showToast(res ? (res.message || '保存失败') : '网络错误', 'error');
+                setStatus('保存失败', 'error');
+            }
+        });
+    }
+
+    // ============ 事件绑定 ============
+    document.getElementById('btnSave').addEventListener('click', function() { doSave(false); });
+    document.getElementById('btnSaveAndBack').addEventListener('click', function() { doSave(true); });
+    document.getElementById('btnCancel').addEventListener('click', goBack);
+    document.getElementById('btnBack').addEventListener('click', goBack);
+
+    // ============ 初始化 ============
+    init();
+})();
+</script>
+{/block}

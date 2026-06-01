@@ -1,0 +1,264 @@
+{extend name="iframe_layout" /}
+
+{block name="title"}CMS模型管理{/block}
+
+{block name="style"}
+<style>
+.table-name { background: var(--color-bg-hover); padding: 2px 7px; border-radius: var(--radius-sm); font-size: 12px; border: 1px solid var(--color-border); font-family: monospace; }
+.ant-tag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 12px; font-size: 12px; font-weight: 500; }
+.ant-tag-success { background: var(--c-success-bg); color: var(--c-success-text); }
+.ant-tag-default { background: var(--c-primary-bg); color: var(--c-primary); }
+.ant-tag-danger { background: #fef2f2; color: #dc2626; }
+[data-bs-theme="dark"] .ant-tag-danger { background: #450a0a; color: #f87171; }
+.version-list { max-height: 400px; overflow-y: auto; }
+.version-item { padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 6px; margin-bottom: 8px; transition: background .15s; }
+.version-item:hover { background: var(--color-bg-hover); }
+.version-item .v-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.version-item .v-badge { font-weight: 600; font-size: 13px; }
+.version-item .v-time { font-size: 11px; color: var(--color-text-tertiary); }
+.version-item .v-log { font-size: 13px; color: var(--color-text-secondary); margin-bottom: 4px; }
+.version-item .v-meta { font-size: 11px; color: var(--color-text-tertiary); }
+.version-item .v-fields-preview { display: none; margin-top: 8px; padding: 8px; background: var(--color-bg-hover); border-radius: 4px; font-size: 11px; font-family: monospace; white-space: pre-wrap; max-height: 200px; overflow-y: auto; }
+</style>
+{/block}
+
+{block name="content"}
+<div id="viewModelList">
+  <div class="filter-bar">
+    <div class="filter-item">
+        <span class="filter-label">关键词</span>
+        <input type="text" class="form-control form-control-sm" placeholder="搜索模型名称..." id="searchName" style="min-width:200px;">
+    </div>
+    <div class="filter-actions">
+        <button class="btn btn-primary btn-sm" id="btnSearch"><i class="bi bi-search"></i> 查询</button>
+        <button class="btn btn-default btn-sm" id="btnReset"><i class="bi bi-arrow-clockwise"></i> 重置</button>
+    </div>
+  </div>
+
+  <div class="ant-card">
+    <div class="ant-card-body" style="padding:0;">
+      <div class="cl-toolbar">
+        <div class="cl-toolbar-left">
+          <a href="/admin/cms-model/builder" class="btn btn-primary btn-sm">
+            <i class="bi bi-plus-lg"></i> 新建模型
+          </a>
+          <span class="text-muted" style="font-size:12px;margin-left:8px;">
+            拖拽式创建内容模型，定义字段后可在栏目中绑定
+          </span>
+        </div>
+        <div class="cl-toolbar-right">
+        </div>
+      </div>
+      <table class="table table-hover cl-table">
+        <thead>
+          <tr>
+            <th style="width:55px;">ID</th>
+            <th>模型名称</th>
+            <th>标识</th>
+            <th style="width:80px;">字段数</th>
+            <th style="width:80px;">状态</th>
+            <th style="width:240px;">操作</th>
+          </tr>
+        </thead>
+        <tbody id="modelList">
+          <tr><td colspan="6" style="text-align:center;padding:48px;"><i class="bi bi-hourglass-split" style="font-size:28px;display:block;margin-bottom:8px;opacity:.2;"></i><span class="text-muted">加载中...</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="cl-pagination" id="pagination"></div>
+</div>
+
+<!-- 版本历史弹窗 -->
+<div class="modal fade" id="versionModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-clock-history"></i> 版本历史 — <span id="versionModelName"></span></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="version-list" id="versionList">
+          <p class="text-muted text-center" style="padding:2rem;">加载中...</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span class="text-muted me-auto" style="font-size:12px;" id="versionCount"></span>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+(function() {
+  var page = 1, limit = 10, keyword = '';
+
+  function loadModels() {
+    var url = '/admin/cms-model/list?page=' + page + '&limit=' + limit;
+    if (keyword) url += '&keyword=' + encodeURIComponent(keyword);
+    adminFetch(url).then(function(res) {
+      if (res.code === 200) {
+        renderList(res.data.list || res.data.data || []);
+        var total = res.data.total || 0;
+        renderPagination(total, page, limit);
+      } else {
+        document.getElementById('modelList').innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;" class="text-muted">' + (res.msg || '加载失败') + '</td></tr>';
+      }
+    }).catch(function() {
+      document.getElementById('modelList').innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;" class="text-danger">网络错误</td></tr>';
+    });
+  }
+
+  function renderList(list) {
+    var tbody = document.getElementById('modelList');
+    if (!list || list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;" class="text-muted">暂无数据，<a href="/admin/cms-model/builder">去创建模型</a></td></tr>';
+      return;
+    }
+    var html = '';
+    for (var i = 0; i < list.length; i++) {
+      var m = list[i];
+      var fieldCount = Array.isArray(m.fields) ? m.fields.length : (typeof m.fields === 'string' ? JSON.parse(m.fields).length : 0);
+      html += '<tr>' +
+        '<td>' + m.id + '</td>' +
+        '<td><strong>' + escHtml(m.name) + '</strong>' + (m.is_system ? ' <span class="ant-tag ant-tag-danger" style="font-size:10px;">系统</span>' : '') + '</td>' +
+        '<td><code class="table-name">' + escHtml(m.slug) + '</code></td>' +
+        '<td style="text-align:center;">' + fieldCount + '</td>' +
+        '<td><span class="ant-tag ' + (m.status == 1 ? 'ant-tag-success' : 'ant-tag-default') + '">' + (m.status == 1 ? '启用' : '禁用') + '</span>' +
+          (m.is_system ? '' : ' <button class="btn btn-sm btn-outline-' + (m.status == 1 ? 'warning' : 'success') + '" onclick="toggleModelStatus(' + m.id + ',' + m.status + ')"><i class="bi ' + (m.status == 1 ? 'bi-pause-circle' : 'bi-play-circle') + '"></i> ' + (m.status == 1 ? '停用' : '启用') + '</button>') +
+        '</td>' +
+        '<td><div class="action-group">' +
+          '<a href="/admin/cms-model/builder/' + m.id + '" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i> 编辑</a>' +
+          '<button class="btn btn-sm btn-outline-info" onclick="showVersionModal(' + m.id + ',\'' + escHtml(m.name) + '\')"><i class="bi bi-clock-history"></i> 版本</button>' +
+          '<button class="btn btn-sm btn-outline-danger" onclick="deleteModel(' + m.id + ',\'' + escHtml(m.name) + '\')"><i class="bi bi-trash"></i> 删除</button>' +
+        '</div></td></tr>';
+    }
+    tbody.innerHTML = html;
+  }
+
+  function renderPagination(total, page, limit) {
+    var totalP = Math.ceil(total / limit);
+    var el = document.getElementById('pagination');
+    if (totalP <= 1) { el.innerHTML = ''; return; }
+    var html = '<nav><ul class="pagination pagination-sm">';
+    html += '<li class="page-item ' + (page <= 1 ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" data-page="' + (page - 1) + '">上一页</a></li>';
+    var start = Math.max(1, page - 2), end = Math.min(totalP, page + 2);
+    if (start > 1) { html += '<li class="page-item"><a class="page-link" href="javascript:void(0)" data-page="1">1</a></li>'; if (start > 2) html += '<li class="page-item disabled"><span class="page-link">...</span></li>'; }
+    for (var i = start; i <= end; i++) {
+      html += '<li class="page-item ' + (i === page ? 'active' : '') + '"><a class="page-link" href="javascript:void(0)" data-page="' + i + '">' + i + '</a></li>';
+    }
+    if (end < totalP) { if (end < totalP - 1) html += '<li class="page-item disabled"><span class="page-link">...</span></li>'; html += '<li class="page-item"><a class="page-link" href="javascript:void(0)" data-page="' + totalP + '">' + totalP + '</a></li>'; }
+    html += '<li class="page-item ' + (page >= totalP ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" data-page="' + (page + 1) + '">下一页</a></li>';
+    html += '</ul></nav>';
+    el.innerHTML = html;
+  }
+
+  window.toggleModelStatus = function(id, currentStatus) {
+    var action = currentStatus == 1 ? '停用' : '启用';
+    if (!confirm('确定要' + action + '该模型吗？' + (currentStatus == 1 ? '停用后栏目中将不可选。' : ''))) return;
+    adminFetch('/admin/cms-model/' + id + '/status', { method: 'PUT' })
+    .then(function(res) {
+      if (res.code === 200) {
+        alert(action + '成功');
+        loadModels();
+      } else {
+        alert(res.msg || action + '失败');
+      }
+    })
+    .catch(function() { alert('网络错误'); });
+  };
+
+  window.showVersionModal = function(id, modelName) {
+    document.getElementById('versionModelName').textContent = modelName;
+    document.getElementById('versionList').innerHTML = '<p class="text-muted text-center" style="padding:2rem;">加载中...</p>';
+    document.getElementById('versionCount').textContent = '';
+
+    var modalEl = document.getElementById('versionModal');
+    var modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+    modal.show();
+
+    adminFetch('/admin/cms-model/versions/' + id).then(function(res) {
+      if (res.code === 200) {
+        renderVersionList(res.data || []);
+      } else {
+        document.getElementById('versionList').innerHTML = '<p class="text-muted text-center" style="padding:2rem;">' + (res.msg || '加载失败') + '</p>';
+      }
+    }).catch(function() {
+      document.getElementById('versionList').innerHTML = '<p class="text-danger text-center" style="padding:2rem;">网络错误</p>';
+    });
+  };
+
+  function renderVersionList(versions) {
+    var el = document.getElementById('versionList');
+    document.getElementById('versionCount').textContent = '共 ' + versions.length + ' 个版本';
+
+    if (!versions || versions.length === 0) {
+      el.innerHTML = '<p class="text-muted text-center" style="padding:2rem;"><i class="bi bi-inbox" style="font-size:2rem;display:block;margin-bottom:8px;opacity:.2;"></i>暂无版本记录</p>';
+      return;
+    }
+
+    var html = '';
+    for (var i = 0; i < versions.length; i++) {
+      var v = versions[i];
+      var isLatest = i === 0;
+      var log = v.change_log || '—';
+      var time = v.create_time || '';
+      var creator = v.creator_name || '';
+      var fieldCount = v.field_count || 0;
+      var vid = 'vfields_' + v.id;
+
+      html += '<div class="version-item">';
+      html += '<div class="v-header">';
+      html += '<span class="v-badge">' + (isLatest ? '<i class="bi bi-star-fill" style="color:#f59e0b;"></i> ' : '') + 'v' + v.version + (isLatest ? ' <span style="font-size:10px;color:#f59e0b;">当前</span>' : '') + '</span>';
+      html += '<span class="v-time">' + time + '</span>';
+      html += '</div>';
+      html += '<div class="v-log">' + escHtml(log) + '</div>';
+      html += '<div class="v-meta">' + fieldCount + ' 个字段' + (creator ? ' · ' + creator : '') + '</div>';
+      html += '<a href="javascript:void(0)" style="font-size:11px;" onclick="toggleFieldPreview(\'' + vid + '\')">查看字段定义 <i class="bi bi-chevron-down"></i></a>';
+      html += '<div class="v-fields-preview" id="' + vid + '">' + escHtml(JSON.stringify(v.fields, null, 2)) + '</div>';
+      html += '</div>';
+    }
+    el.innerHTML = html;
+  }
+
+  window.toggleFieldPreview = function(elId) {
+    var el = document.getElementById(elId);
+    if (!el) return;
+    el.style.display = el.style.display === 'block' ? 'none' : 'block';
+  };
+
+  window.deleteModel = function(id, name) {
+    if (!confirm('确定要删除模型「' + name + '」吗？此操作不可恢复！')) return;
+    adminFetch('/admin/cms-model/' + id, { method: 'DELETE' })
+    .then(function(res) {
+      if (res.code === 200) { alert('删除成功'); loadModels(); }
+      else { alert(res.msg || '删除失败'); }
+    });
+  };
+
+  document.getElementById('btnSearch').addEventListener('click', function() {
+    keyword = document.getElementById('searchName').value.trim();
+    page = 1; loadModels();
+  });
+  document.getElementById('btnReset').addEventListener('click', function() {
+    document.getElementById('searchName').value = '';
+    keyword = ''; page = 1; loadModels();
+  });
+  document.getElementById('pagination').addEventListener('click', function(e) {
+    var link = e.target.closest('.page-link');
+    if (!link) return;
+    if (link.parentElement.classList.contains('disabled')) return;
+    var p = parseInt(link.getAttribute('data-page'));
+    if (p >= 1) { page = p; loadModels(); }
+  });
+
+  function escHtml(s) { if (!s) return ''; return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+  loadModels();
+})();
+</script>
+{/block}

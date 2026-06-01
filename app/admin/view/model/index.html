@@ -1,0 +1,1439 @@
+{extend name="iframe_layout" /}
+
+{block name="title"}内容模型{/block}
+
+{block name="style"}
+<style>
+    /* 图片选择器网格 */
+    .picker-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+        gap: 12px;
+    }
+    .picker-item {
+        border: 2px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+        cursor: pointer;
+        transition: all var(--transition);
+        background: var(--color-bg-container);
+    }
+    .picker-item:hover {
+        border-color: var(--color-primary-border);
+        box-shadow: 0 4px 12px rgba(59,130,246,.10);
+        transform: translateY(-2px);
+    }
+    .picker-item.selected {
+        border-color: var(--color-primary);
+        box-shadow: 0 0 0 3px rgba(59,130,246,.2);
+    }
+    .picker-thumb {
+        width: 100%;
+        height: 120px;
+        background: var(--color-bg-hover);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+    }
+    .picker-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    .picker-name {
+        padding: 8px 10px;
+        font-size: 12px;
+        color: var(--color-text-secondary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .model-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: var(--radius-md);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .model-icon.system { background: var(--c-info-bg); color: var(--c-primary); }
+    .model-icon.page { background: var(--c-success-bg); color: var(--c-success); }
+    .model-icon.product { background: var(--c-warning-bg); color: var(--c-warning); }
+    .model-icon.custom { background: var(--c-bg-muted); color: var(--c-text-secondary); }
+
+    .table-name {
+        background: var(--color-bg-hover);
+        padding: 2px 7px;
+        border-radius: var(--radius-sm);
+        font-size: 12px;
+        border: 1px solid var(--color-border);
+        font-family: monospace;
+    }
+
+    .ant-tag {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 12px;
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 1.5;
+    }
+    .ant-tag-success { background: var(--c-success-bg); border: 1px solid var(--c-success-border); color: var(--c-success-text); }
+    .ant-tag-default { background: var(--c-primary-bg); border: 1px solid var(--c-primary-border); color: var(--c-primary); }
+    .ant-tag-blue { background: var(--c-info-bg); border: 1px solid var(--c-info-border); color: var(--c-info-text); }
+
+    /* 字段类型标签 */
+    .field-type {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 12px;
+        font-size: 12px;
+        font-weight: 500;
+    }
+    .field-type-text { background: var(--c-primary-bg); color: var(--c-primary); }
+    .field-type-textarea { background: var(--c-warning-bg); color: var(--c-warning-text); }
+    .field-type-editor { background: var(--c-info-bg); color: var(--c-info-text); }
+    .field-type-number { background: var(--c-success-bg); color: var(--c-success-text); }
+    .field-type-select { background: var(--c-danger-bg); color: var(--c-danger-text); }
+    .field-type-image { background: var(--c-purple-bg); color: var(--c-purple); }
+    .field-type-switch { background: var(--c-info-bg); color: var(--c-info); }
+    .field-type-datetime { background: var(--c-warning-bg); color: var(--c-warning); }
+</style>
+{/block}
+
+{block name="content"}
+
+<!-- ============ 视图1: 模型列表 ============ -->
+<div id="viewModelList">
+    <!-- 筛选栏 -->
+    <div class="filter-bar">
+        <div class="filter-item">
+            <span class="filter-label">关键词</span>
+            <input type="text" class="form-control form-control-sm" placeholder="搜索模型名称..." id="searchName" style="min-width:200px;" data-i18n-placeholder="model.search_placeholder">
+        </div>
+        <div class="filter-actions">
+            <button class="btn btn-primary btn-sm" id="btnSearch" data-i18n="common.search"><i class="bi bi-search"></i> 查询</button>
+            <button class="btn btn-default btn-sm" id="btnReset" data-i18n="common.reset"><i class="bi bi-arrow-clockwise"></i> 重置</button>
+        </div>
+    </div>
+
+    <!-- 模型列表 -->
+    <div class="ant-card">
+        <div class="ant-card-body" style="padding:0;">
+            <div class="cl-toolbar">
+                <div class="cl-toolbar-left">
+                    <button class="btn btn-primary btn-sm" id="btnAddModel" data-i18n="model.add_model">
+                        <i class="bi bi-plus-lg"></i> 可视化创建模型
+                    </button>
+                    <span style="font-size:13px;color:var(--color-text-secondary);margin-left:4px;">
+                        <span data-i18n="model.total_models">模型总数</span> <strong id="totalModels" style="color:var(--color-primary);">0</strong>
+                        &nbsp;|&nbsp; <span data-i18n="model.active_models">已启用</span> <strong id="activeModels" style="color:var(--color-success);">0</strong>
+                        &nbsp;|&nbsp; <span data-i18n="model.total_fields">字段总数</span> <strong id="totalFields" style="color:var(--color-warning);">0</strong>
+                    </span>
+                </div>
+                <div class="cl-toolbar-right">
+                    <button class="btn btn-default btn-sm" id="btnRefreshModels" title="刷新"><i class="bi bi-arrow-repeat"></i></button>
+                </div>
+            </div>
+            <table class="table table-hover cl-table">
+                <thead>
+                    <tr>
+                        <th style="width:55px;">ID</th>
+                        <th data-i18n="model.model_name">模型名称</th>
+                        <th data-i18n="model.table_name">数据表</th>
+                        <th data-i18n="common.description">描述</th>
+                        <th style="width:65px;" data-i18n="model.field_count">字段数</th>
+                        <th style="width:70px;" data-i18n="model.type">类型</th>
+                        <th style="width:70px;" data-i18n="common.status">状态</th>
+                        <th style="width:260px;" data-i18n="common.operation">操作</th>
+                    </tr>
+                </thead>
+                <tbody id="modelList">
+                    <tr>
+                        <td colspan="8" style="text-align:center;padding:48px;"><i class="bi bi-hourglass-split" style="font-size:28px;display:block;margin-bottom:8px;opacity:.2;"></i><span class="text-muted">加载中...</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 分页 -->
+    <div class="cl-pagination" id="pagination"></div>
+</div>
+
+<!-- ============ 视图2: 字段管理 ============ -->
+<div id="viewFieldManage" style="display:none;">
+    <div class="ant-card">
+        <div class="ant-card-body" style="padding:0;">
+            <div class="cl-toolbar">
+                <div class="cl-toolbar-left">
+                    <span style="font-weight:600;font-size:14px;color:var(--color-text-heading);" id="fieldModelTitle" data-i18n="model.field_manage">字段管理</span>
+                    <span style="font-size:12px;color:var(--color-text-tertiary);margin-left:8px;" id="fieldModelSub"></span>
+                </div>
+                <div class="cl-toolbar-right">
+                    <button class="btn btn-primary btn-sm" id="btnAddField" data-i18n="model.add_field">
+                        <i class="bi bi-plus-lg"></i> 添加字段
+                    </button>
+                    <button class="btn btn-default btn-sm" id="btnBackFromField" data-i18n="model.back_to_model_list">
+                        <i class="bi bi-arrow-left"></i> 返回模型列表
+                    </button>
+                </div>
+            </div>
+            <table class="table table-hover cl-table">
+                <thead>
+                    <tr>
+                        <th style="width:45px;">ID</th>
+                        <th data-i18n="model.field_name">字段名称</th>
+                        <th data-i18n="model.field_key">字段名</th>
+                        <th data-i18n="model.field_type">类型</th>
+                        <th style="width:80px;" data-i18n="model.is_required">必填</th>
+                        <th style="width:80px;" data-i18n="model.is_show">显示</th>
+                        <th style="width:80px;" data-i18n="model.sort">排序</th>
+                        <th style="width:140px;" data-i18n="common.operation">操作</th>
+                    </tr>
+                </thead>
+                <tbody id="fieldList">
+                    <tr>
+                        <td colspan="8" style="text-align:center;padding:48px;"><i class="bi bi-hourglass-split" style="font-size:28px;display:block;margin-bottom:8px;opacity:.2;"></i><span class="text-muted">加载中...</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ============ 视图3: 内容管理 ============ -->
+<div id="viewContentManage" style="display:none;">
+    <div class="filter-bar">
+        <div class="filter-item">
+            <span class="filter-label">关键词</span>
+            <input type="text" class="form-control form-control-sm" placeholder="搜索内容..." id="searchContent" style="min-width:200px;" data-i18n-placeholder="model.content_search_placeholder">
+        </div>
+        <div class="filter-actions">
+            <button class="btn btn-primary btn-sm" id="btnSearchContent" data-i18n="common.search"><i class="bi bi-search"></i> 查询</button>
+            <button class="btn btn-default btn-sm" id="btnResetContent" data-i18n="common.reset"><i class="bi bi-arrow-clockwise"></i> 重置</button>
+            <button class="btn btn-danger btn-sm" id="btnBatchDelete" data-i18n="model.batch_delete"><i class="bi bi-trash"></i> 批量删除</button>
+        </div>
+    </div>
+
+    <!-- 内容列表 -->
+    <div class="ant-card">
+        <div class="ant-card-body" style="padding:0;">
+            <div class="cl-toolbar">
+                <div class="cl-toolbar-left">
+                    <button class="btn btn-primary btn-sm" id="btnAddContent" data-i18n="model.add_content">
+                        <i class="bi bi-plus-lg"></i> 添加内容
+                    </button>
+                    <button class="btn btn-default btn-sm" id="btnBackFromContent" data-i18n="model.back_to_model_list">
+                        <i class="bi bi-arrow-left"></i> 返回模型列表
+                    </button>
+                    <span style="font-size:13px;color:var(--color-text-secondary);margin-left:4px;">
+                        <span data-i18n="model.content_total">内容总数</span> <strong id="contentTotal" style="color:var(--color-primary);">0</strong>
+                        &nbsp;|&nbsp; <span data-i18n="model.content_today">今日新增</span> <strong id="contentToday" style="color:var(--color-success);">0</strong>
+                    </span>
+                </div>
+                <div class="cl-toolbar-right">
+                    <button class="btn btn-default btn-sm" id="btnRefreshContent" title="刷新"><i class="bi bi-arrow-repeat"></i></button>
+                </div>
+            </div>
+            <table class="table table-hover cl-table">
+                <thead>
+                    <tr>
+                        <th style="width:40px;"><input type="checkbox" id="selectAllContent"></th>
+                        <th style="width:60px;">ID</th>
+                        <th id="dynamicHeaders"></th>
+                        <th style="width:150px;" data-i18n="model.create_time">创建时间</th>
+                        <th style="width:140px;" data-i18n="common.operation">操作</th>
+                    </tr>
+                </thead>
+                <tbody id="contentList">
+                    <tr>
+                        <td colspan="10" style="text-align:center;padding:48px;"><i class="bi bi-hourglass-split" style="font-size:28px;display:block;margin-bottom:8px;opacity:.2;"></i><span class="text-muted">加载中...</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 分页 -->
+    <div class="cl-pagination" id="contentPagination"></div>
+</div>
+
+<!-- ============ 添加/编辑模型弹窗 ============ -->
+<div class="modal fade" id="modelModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modelModalTitle" data-i18n="model.add_model_title">添加模型</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="modelForm">
+                    <input type="hidden" id="modelId">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" data-i18n="model.model_name_label">模型名称 <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="modelName" placeholder="请输入模型名称" data-i18n-placeholder="model.model_name_placeholder">
+                            <div class="form-text" data-i18n="model.model_name_hint">模型的显示名称</div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" data-i18n="model.table_name_label">数据表名 <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="tableName" placeholder="如：product" data-i18n-placeholder="model.table_name_placeholder">
+                            <div class="form-text" data-i18n="model.table_name_hint">小写字母、数字和下划线</div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="common.description">描述</label>
+                        <textarea class="form-control" id="modelDesc" rows="2" placeholder="请输入模型描述" data-i18n-placeholder="model.model_desc_placeholder"></textarea>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" data-i18n="model.sort">排序</label>
+                            <input type="number" class="form-control" id="modelSort" value="0">
+                            <div class="form-text" data-i18n="model.sort_hint">数字越大越靠前</div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" data-i18n="common.status">状态</label>
+                            <select class="form-select" id="modelStatus">
+                                <option value="1" data-i18n="common.enabled">启用</option>
+                                <option value="0" data-i18n="common.disabled">禁用</option>
+                            </select>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common.cancel">取消</button>
+                <button type="button" class="btn btn-primary" id="btnSaveModel" data-i18n="common.save">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============ 添加/编辑字段弹窗 ============ -->
+<div class="modal fade" id="fieldModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="fieldModalTitle" data-i18n="model.add_field_title">添加字段</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="fieldForm">
+                    <input type="hidden" id="fieldId">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" data-i18n="model.field_name_label">字段名称 <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="fieldName" placeholder="如：产品名称" data-i18n-placeholder="model.field_name_placeholder">
+                            <div class="form-text" data-i18n="model.field_name_hint">显示在表单中的名称</div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" data-i18n="model.field_key_label">字段名 <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="fieldNameDb" placeholder="如：product_name" data-i18n-placeholder="model.field_key_placeholder">
+                            <div class="form-text" data-i18n="model.field_key_hint">数据库字段名，小写字母/数字/下划线</div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" data-i18n="model.field_type_label">字段类型 <span class="text-danger">*</span></label>
+                            <select class="form-select" id="fieldType">
+                                <option value="text" data-i18n="model.field_type_text">单行文本</option>
+                                <option value="textarea" data-i18n="model.field_type_textarea">多行文本</option>
+                                <option value="editor" data-i18n="model.field_type_editor">富文本编辑器</option>
+                                <option value="number" data-i18n="model.field_type_number">数字</option>
+                                <option value="float" data-i18n="model.field_type_float">浮点数</option>
+                                <option value="date" data-i18n="model.field_type_date">日期</option>
+                                <option value="datetime" data-i18n="model.field_type_datetime">日期时间</option>
+                                <option value="select" data-i18n="model.field_type_select">下拉选择</option>
+                                <option value="radio" data-i18n="model.field_type_radio">单选框</option>
+                                <option value="checkbox" data-i18n="model.field_type_checkbox">复选框</option>
+                                <option value="image" data-i18n="model.field_type_image">图片上传</option>
+                                <option value="file" data-i18n="model.field_type_file">文件上传</option>
+                                <option value="switch" data-i18n="model.field_type_switch">开关</option>
+                                <option value="category" data-i18n="model.field_type_category">栏目选择</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" data-i18n="model.sort">排序</label>
+                            <input type="number" class="form-control" id="fieldSort" value="0">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="fieldRequired">
+                                <label class="form-check-label" for="fieldRequired" data-i18n="model.field_required">必填字段</label>
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="fieldShow" checked>
+                                <label class="form-check-label" for="fieldShow" data-i18n="model.field_show">在表单中显示</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3" id="optionsField" style="display:none;">
+                        <label class="form-label" data-i18n="model.field_options">选项值</label>
+                        <textarea class="form-control" id="fieldOptions" rows="3" placeholder="格式：value|label，每行一个" data-i18n-placeholder="model.field_options_placeholder"></textarea>
+                        <div class="form-text" data-i18n="model.field_options_hint">例如：1|男</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="model.field_default">默认值</label>
+                        <input type="text" class="form-control" id="fieldDefault" placeholder="字段的默认值" data-i18n-placeholder="model.field_default_placeholder">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="model.field_validate">验证规则</label>
+                        <input type="text" class="form-control" id="fieldValidate" placeholder="如：required|email" data-i18n-placeholder="model.field_validate_placeholder">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="model.field_tips">提示信息</label>
+                        <input type="text" class="form-control" id="fieldTips" placeholder="字段下方的提示文字" data-i18n-placeholder="model.field_tips_placeholder">
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common.cancel">取消</button>
+                <button type="button" class="btn btn-primary" id="btnSaveField" data-i18n="common.save">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============ 内容表单弹窗 ============ -->
+<div class="modal fade" id="contentModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="contentModalTitle" data-i18n="model.add_content_title">添加内容</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="contentForm">
+                    <input type="hidden" id="contentId">
+                    <!-- 动态字段将通过JS渲染 -->
+                    <div id="contentFormFields"></div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common.cancel">取消</button>
+                <button type="button" class="btn btn-primary" id="btnSaveContent" data-i18n="common.save">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============ 图片选择器弹窗 ============ -->
+<div class="modal fade" id="imagePickerModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">选择图片</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" style="max-height:60vh;overflow-y:auto;">
+                <!-- 工具栏 -->
+                <div class="d-flex align-items-center gap-2 mb-3">
+                    <div class="input-group input-group-sm" style="max-width:260px;">
+                        <input type="text" class="form-control" id="pickerSearch" placeholder="搜索文件名..." onkeyup="if(event.key==='Enter')pickerSearch()">
+                        <button class="btn btn-outline-secondary" onclick="pickerSearch()"><i class="bi bi-search"></i></button>
+                    </div>
+                    <span class="text-muted" style="font-size:12px;" id="pickerCount"></span>
+                    <div class="ms-auto">
+                        <button class="btn btn-outline-primary btn-sm" onclick="pickerUpload()"><i class="bi bi-upload me-1"></i>上传新图片</button>
+                    </div>
+                </div>
+                <!-- 图片网格 -->
+                <div id="pickerGrid" class="picker-grid"></div>
+                <!-- 分页 -->
+                <div id="pickerPagination" class="d-flex justify-content-center mt-3"></div>
+            </div>
+            <div class="modal-footer">
+                <span class="text-muted me-auto" style="font-size:12px;">点击图片即可选择，也可手动输入URL</span>
+                <div class="input-group input-group-sm" style="max-width:320px;">
+                    <input type="text" class="form-control" id="pickerManualUrl" placeholder="或手动粘贴图片URL">
+                </div>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" id="btnConfirmPicker">确认选择</button>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- 隐藏的上传input -->
+<input type="file" id="pickerUploadInput" accept="image/*" style="display:none;" multiple>
+
+{/block}
+
+{block name="script"}
+<script>
+(function() {
+    // ============ 公共函数 ============
+
+    function api(url, method, data, callback) {
+        var opts = {
+            method: method || 'GET'
+        };
+        if (data) {
+            opts.body = JSON.stringify(data);
+        }
+        adminFetch(url, opts)
+            .then(function(result) { callback(null, result); })
+            .catch(function(err) { callback(err || new Error('Network error'), null); });
+    }
+
+    // ============ 视图状态管理 ============
+    var currentModelId = null;      // 当前操作的模型ID
+    var currentContentModelInfo = null;  // 当前模型的字段配置
+    var contentPage = 1, contentLimit = 15, contentKeyword = '';
+
+    // 切换到模型列表视图
+    function showListView() {
+        currentModelId = null;
+        currentContentModelInfo = null;
+        document.getElementById('viewFieldManage').style.display = 'none';
+        document.getElementById('viewContentManage').style.display = 'none';
+        document.getElementById('viewModelList').style.display = 'block';
+        loadModels();
+    }
+
+    // 切换到字段管理视图
+    function showFieldView(modelId, modelName, table_name) {
+        currentModelId = modelId;
+        document.getElementById('fieldModelTitle').textContent = '字段管理 - ' + modelName;
+        document.getElementById('fieldModelSub').textContent = '模型：' + modelName + '（表名：' + table_name + '）';
+        document.getElementById('viewModelList').style.display = 'none';
+        document.getElementById('viewContentManage').style.display = 'none';
+        document.getElementById('viewFieldManage').style.display = 'block';
+        document.getElementById('fieldList').innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;" class="text-muted">加载中...</td></tr>';
+        loadFields();
+    }
+
+    // 切换到内容管理视图
+    function showContentView(modelId, modelName, table_name) {
+        currentModelId = modelId;
+        contentPage = 1;
+        contentKeyword = '';
+        document.getElementById('viewModelList').style.display = 'none';
+        document.getElementById('viewFieldManage').style.display = 'none';
+        document.getElementById('viewContentManage').style.display = 'block';
+        document.getElementById('contentList').innerHTML = '<tr><td colspan="10" style="text-align:center;padding:48px;"><i class="bi bi-hourglass-split" style="font-size:28px;display:block;margin-bottom:8px;opacity:.2;"></i><span class="text-muted">加载中...</span></td></tr>';
+        // 加载模型字段配置
+        loadContentModelInfo();
+        // 加载内容列表
+        loadContentList();
+    }
+
+    // ============ 模型列表逻辑 ============
+    var modelPage = 1, modelLimit = 10, modelKeyword = '';
+    var allCategories = []; // 栏目缓存（用于栏目选择）
+
+    // 加载栏目选项
+    function loadCategoryOptions(selectId) {
+        if (allCategories.length === 0) {
+            // 首次加载，从后台获取
+            adminFetch('/admin/category/tree')
+            .then(function(r) { return r; })
+            .then(function(result) {
+                if (result.code === 200) {
+                    allCategories = flattenCategoryTree(result.data || []);
+                    renderCategoryOptions(selectId);
+                }
+            })
+            .catch(function(e) { console.error('加载栏目失败', e); });
+        } else {
+            renderCategoryOptions(selectId);
+        }
+    }
+
+    // 扁平化栏目树
+    function flattenCategoryTree(tree, level) {
+        level = level || 0;
+        var list = [];
+        for (var i = 0; i < tree.length; i++) {
+            var item = tree[i];
+            item._level = level;
+            list.push(item);
+            if (item.children && item.children.length) {
+                list = list.concat(flattenCategoryTree(item.children, level + 1));
+            }
+        }
+        return list;
+    }
+
+    // 渲染栏目选项
+    function renderCategoryOptions(selectId) {
+        var select = document.getElementById(selectId);
+        if (!select) return;
+        var currentValue = select.value; // 保存当前选中值
+        var html = '<option value="">请选择栏目</option>';
+        allCategories.forEach(function(cat) {
+            var prefix = '';
+            for (var i = 0; i < (cat._level || 0); i++) prefix += '--';
+            html += '<option value="' + cat.id + '">' + prefix + (prefix ? ' ' : '') + cat.name + '</option>';
+        });
+        select.innerHTML = html;
+        select.value = currentValue; // 恢复选中值
+    }
+
+    // 栏目ID转名称
+    function getCategoryName(id) {
+        if (!id || id === 0 || id === '0') return '-';
+        var cat = allCategories.find(function(c) { return c.id == id; });
+        return cat ? cat.name : '-';
+    }
+
+    function loadModels() {
+        var url = '/admin/model/list?page=' + modelPage + '&limit=' + modelLimit;
+        if (modelKeyword) url += '&keyword=' + encodeURIComponent(modelKeyword);
+        api(url, 'GET', null, function(err, result) {
+            if (err) { showToast('加载失败: ' + err.message, 'danger'); return; }
+            if (result.code === 200) {
+                renderModelList(result.data.list);
+                renderModelPagination(result.data.total, result.data.page, result.data.limit);
+                updateModelStats(result.data.list);
+            } else {
+                showToast(result.msg || '加载失败', 'danger')
+            }
+        });
+    }
+
+    function renderModelList(list) {
+        var tbody = document.getElementById('modelList');
+        if (!list || list.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;" class="text-muted">暂无数据</td></tr>';
+            return;
+        }
+        var html = '';
+        for (var i = 0; i < list.length; i++) {
+            var item = list[i];
+            var isSys = item.is_system == 1 || item.table_name === 'article' || item.table_name === 'page';
+            var cls = isSys ? 'system' : (item.table_name === 'product' ? 'product' : 'custom');
+            var icon = item.icon || (isSys ? 'bi bi-gear' : 'bi bi-file-earmark');
+            var delBtn = isSys ? '' : '<button class="btn btn-sm btn-outline-danger btn-del-model" data-id="' + item.id + '">删除</button>';
+            html += '<tr>' +
+                '<td>' + item.id + '</td>' +
+                '<td><div style="display:flex;align-items:center;gap:8px;"><div class="model-icon ' + cls + '"><i class="' + icon + '"></i></div><strong>' + (item.name || '未命名') + '</strong></div></td>' +
+                '<td><code class="table-name">' + (item.table_name || '-') + '</code></td>' +
+                '<td style="color:var(--color-text-secondary);font-size:13px;">' + (item.description || '-') + '</td>' +
+                '<td style="text-align:center;">' + (item.field_count || 0) + '</td>' +
+                '<td><span class="ant-tag ' + (isSys ? 'ant-tag-default' : 'ant-tag-blue') + '">' + (isSys ? '系统' : '自定义') + '</span></td>' +
+                '<td><span class="ant-tag ' + (item.status == 1 ? 'ant-tag-success' : 'ant-tag-default') + '">' + (item.status == 1 ? '启用' : '禁用') + '</span></td>' +
+                '<td><div class="action-group">' +
+                    '<a href="/admin/cms-model/builder?id=' + item.id + '" class="btn btn-sm btn-outline-success btn-builder-edit">可视化构建</a>' +
+                    '<button class="btn btn-sm btn-outline-info btn-field-manage" data-id="' + item.id + '" data-name="' + (item.name || '') + '" data-table="' + (item.table_name || '') + '">字段管理</button>' +
+                    '<button class="btn btn-sm btn-outline-primary btn-edit-model" data-id="' + item.id + '">快速编辑</button>' +
+                    delBtn +
+                '</div></td></tr>';
+        }
+        tbody.innerHTML = html;
+    }
+
+    function updateModelStats(list) {
+        var total = list.length, active = 0, fields = 0;
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].status == 1) active++;
+            fields += (list[i].field_count || 0);
+        }
+        document.getElementById('totalModels').textContent = total;
+        document.getElementById('activeModels').textContent = active;
+        document.getElementById('totalFields').textContent = fields;
+    }
+
+    function renderModelPagination(total, page, limit) {
+        var totalP = Math.ceil(total / limit);
+        var el = document.getElementById('pagination');
+        if (totalP <= 1) { el.innerHTML = ''; return; }
+        var html = '<nav><ul class="pagination pagination-sm">';
+        html += '<li class="page-item ' + (page <= 1 ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" data-page="' + (page - 1) + '">上一页</a></li>';
+        var start = Math.max(1, page - 2), end = Math.min(totalP, page + 2);
+        if (start > 1) { html += '<li class="page-item"><a class="page-link" href="javascript:void(0)" data-page="1">1</a></li>'; if (start > 2) html += '<li class="page-item disabled"><span class="page-link">...</span></li>'; }
+        for (var i = start; i <= end; i++) {
+            html += '<li class="page-item ' + (i === page ? 'active' : '') + '"><a class="page-link" href="javascript:void(0)" data-page="' + i + '">' + i + '</a></li>';
+        }
+        if (end < totalP) { if (end < totalP - 1) html += '<li class="page-item disabled"><span class="page-link">...</span></li>'; html += '<li class="page-item"><a class="page-link" href="javascript:void(0)" data-page="' + totalP + '">' + totalP + '</a></li>'; }
+        html += '<li class="page-item ' + (page >= totalP ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" data-page="' + (page + 1) + '">下一页</a></li>';
+        html += '</ul></nav>';
+        el.innerHTML = html;
+    }
+
+    // ============ 字段管理逻辑 ============
+    function loadFields() {
+        api('/admin/model/' + currentModelId + '/fields', 'GET', null, function(err, result) {
+            if (err) { showToast('加载失败', 'danger'); return; }
+            if (result.code === 200) {
+                renderFieldList(result.data);
+            } else {
+                showToast(result.msg || '加载失败', 'danger')
+            }
+        });
+    }
+
+    var TYPE_NAMES = {
+        'text': '单行文本', 'textarea': '多行文本', 'editor': '富文本', 'number': '数字',
+        'float': '浮点数', 'date': '日期', 'datetime': '日期时间', 'select': '下拉',
+        'radio': '单选', 'checkbox': '复选', 'image': '图片', 'file': '文件', 'switch': '开关'
+    };
+
+    function renderFieldList(fields) {
+        var tbody = document.getElementById('fieldList');
+        if (!fields || fields.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;" class="text-muted">暂无字段数据</td></tr>';
+            return;
+        }
+        var html = '';
+        for (var i = 0; i < fields.length; i++) {
+            var f = fields[i];
+            html += '<tr>' +
+                '<td>' + f.id + '</td>' +
+                '<td><strong>' + (f.field_label || f.field_name || '') + '</strong></td>' +
+                '<td><code style="font-size:12px;">' + (f.field_name || '') + '</code></td>' +
+                '<td><span class="field-type field-type-' + (f.field_type || '') + '">' + (TYPE_NAMES[f.field_type] || f.field_type || '') + '</span></td>' +
+                '<td style="text-align:center;">' + (f.is_required ? '<span style="color:var(--color-error);">是</span>' : '否') + '</td>' +
+                '<td style="text-align:center;">' + (f.is_show ? '<span style="color:var(--color-success);">是</span>' : '<span style="color:var(--color-text-secondary);">否</span>') + '</td>' +
+                '<td style="text-align:center;">' + (f.sort || 0) + '</td>' +
+                '<td><div class="action-group">' +
+                    '<button class="btn btn-sm btn-outline-primary btn-edit-field" data-id="' + f.id + '">编辑</button>' +
+                    '<button class="btn btn-sm btn-outline-danger btn-del-field" data-id="' + f.id + '">删除</button>' +
+                '</div></td></tr>';
+        }
+        tbody.innerHTML = html;
+    }
+
+    // ============ 内容管理逻辑 ============
+    function loadContentModelInfo() {
+        api('/admin/model/' + currentModelId + '/content-info', 'GET', null, function(err, result) {
+            if (err || result.code !== 200) {
+                showToast(result.msg || '加载模型配置失败', 'danger')
+                return;
+            }
+            currentContentModelInfo = result.data;
+            renderContentHeaders();
+        });
+    }
+
+    function renderContentHeaders() {
+        var container = document.getElementById('dynamicHeaders');
+        var html = '';
+        if (currentContentModelInfo && currentContentModelInfo.fields) {
+            currentContentModelInfo.fields.forEach(function(field) {
+                if (field.is_show) {
+                    var label = field.field_label || field.field_name;
+                    html += '<th>' + label + '</th>';
+                }
+            });
+        }
+        container.innerHTML = html;
+    }
+
+    function loadContentList() {
+        var url = '/admin/model/' + currentModelId + '/content-list?page=' + contentPage + '&limit=' + contentLimit;
+        if (contentKeyword) url += '&keyword=' + encodeURIComponent(contentKeyword);
+        api(url, 'GET', null, function(err, result) {
+            if (err) { showToast('加载失败', 'danger'); return; }
+            if (result.code === 200) {
+                document.getElementById('contentTotal').textContent = result.data.total;
+                document.getElementById('contentToday').textContent = result.data.list.filter(function(item) {
+                    return item.create_time && item.create_time.startsWith(new Date().toISOString().split('T')[0]);
+                }).length;
+                renderContentList(result.data.list);
+                renderContentPagination(result.data.total, result.data.page, result.data.limit);
+            } else {
+                showToast(result.msg || '加载失败', 'danger')
+            }
+        });
+    }
+
+    function renderContentList(list) {
+        var tbody = document.getElementById('contentList');
+        if (!list || list.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:40px;" class="text-muted">暂无数据</td></tr>';
+            return;
+        }
+        var html = '';
+        for (var i = 0; i < list.length; i++) {
+            var item = list[i];
+            var cells = '';
+            if (currentContentModelInfo && currentContentModelInfo.fields) {
+                currentContentModelInfo.fields.forEach(function(field) {
+                    if (!field.is_show) return;
+                    var value = item[field.field_name] || '-';
+                    if (field.field_type === 'switch') {
+                        value = value === 1 ? '是' : '否';
+                    } else if (field.field_type === 'image') {
+                        value = value ? '<a href="' + value + '" target="_blank" style="color:var(--c-primary);">查看图片</a>' : '-';
+                    } else if (field.field_type === 'category') {
+                        // 栏目ID转名称
+                        value = getCategoryName(value);
+                    } else if (value && value.length > 50) {
+                        value = value.substring(0, 50) + '...';
+                    }
+                    cells += '<td>' + value + '</td>';
+                });
+            }
+            html += '<tr>' +
+                '<td><input type="checkbox" class="select-content-item" value="' + item.id + '"></td>' +
+                '<td class="text-muted">' + item.id + '</td>' +
+                cells +
+                '<td class="text-muted" style="font-size:12px;">' + (item.create_time || '-') + '</td>' +
+                '<td><div class="action-group">' +
+                    '<button class="btn btn-sm btn-outline-primary btn-edit-content" data-id="' + item.id + '">编辑</button>' +
+                    '<button class="btn btn-sm btn-outline-danger btn-delete-content" data-id="' + item.id + '">删除</button>' +
+                '</div></td></tr>';
+        }
+        tbody.innerHTML = html;
+    }
+
+    function renderContentPagination(total, page, limit) {
+        var totalP = Math.ceil(total / limit);
+        var el = document.getElementById('contentPagination');
+        if (totalP <= 1) { el.innerHTML = ''; return; }
+        var html = '<nav><ul class="pagination pagination-sm">';
+        html += '<li class="page-item ' + (page <= 1 ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" data-page="' + (page - 1) + '">上一页</a></li>';
+        var start = Math.max(1, page - 2), end = Math.min(totalP, page + 2);
+        if (start > 1) { html += '<li class="page-item"><a class="page-link" href="javascript:void(0)" data-page="1">1</a></li>'; if (start > 2) html += '<li class="page-item disabled"><span class="page-link">...</span></li>'; }
+        for (var i = start; i <= end; i++) {
+            html += '<li class="page-item ' + (i === page ? 'active' : '') + '"><a class="page-link" href="javascript:void(0)" data-page="' + i + '">' + i + '</a></li>';
+        }
+        if (end < totalP) { if (end < totalP - 1) html += '<li class="page-item disabled"><span class="page-link">...</span></li>'; html += '<li class="page-item"><a class="page-link" href="javascript:void(0)" data-page="' + totalP + '">' + totalP + '</a></li>'; }
+        html += '<li class="page-item ' + (page >= totalP ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" data-page="' + (page + 1) + '">下一页</a></li>';
+        html += '</ul></nav>';
+        el.innerHTML = html;
+    }
+
+    function renderContentFormFields() {
+        var container = document.getElementById('contentFormFields');
+        var html = '';
+        if (currentContentModelInfo && currentContentModelInfo.fields) {
+            currentContentModelInfo.fields.forEach(function(field) {
+                if (!field.is_show) return;
+                var label = field.field_label || field.field_name;
+                var required = field.is_required ? '<span class="text-danger">*</span>' : '';
+                var placeholder = field.tips || '请输入' + label;
+                html += '<div class="mb-3">';
+                html += '<label class="form-label">' + label + ' ' + required + '</label>';
+
+                switch (field.field_type) {
+                    case 'text':
+                        html += '<input type="text" class="form-control" name="' + field.field_name + '" placeholder="' + placeholder + '"' + (field.is_required ? ' required' : '') + '>';
+                        break;
+                    case 'textarea':
+                        html += '<textarea class="form-control" name="' + field.field_name + '" rows="4" placeholder="' + placeholder + '"' + (field.is_required ? ' required' : '') + '></textarea>';
+                        break;
+                    case 'number':
+                        html += '<input type="number" class="form-control" name="' + field.field_name + '" placeholder="' + placeholder + '"' + (field.is_required ? ' required' : '') + '>';
+                        break;
+                    case 'float':
+                        html += '<input type="number" step="0.01" class="form-control" name="' + field.field_name + '" placeholder="' + placeholder + '"' + (field.is_required ? ' required' : '') + '>';
+                        break;
+                    case 'switch':
+                        html += '<select class="form-select" name="' + field.field_name + '">';
+                        html += '<option value="0">否</option>';
+                        html += '<option value="1">是</option>';
+                        html += '</select>';
+                        break;
+                    case 'select':
+                        var options = field.options ? field.options.split(',') : [];
+                        html += '<select class="form-select" name="' + field.field_name + '"' + (field.is_required ? ' required' : '') + '>';
+                        html += '<option value="">请选择</option>';
+                        options.forEach(function(opt) { html += '<option value="' + opt.trim() + '">' + opt.trim() + '</option>'; });
+                        html += '</select>';
+                        break;
+                    case 'radio':
+                        var radios = field.options ? field.options.split(',') : [];
+                        html += '<div class="mt-2">';
+                        radios.forEach(function(opt, idx) {
+                            var checked = idx === 0 ? ' checked' : '';
+                            html += '<div class="form-check form-check-inline">';
+                            html += '<input class="form-check-input" type="radio" name="' + field.field_name + '" value="' + opt.trim() + '"' + checked + '>';
+                            html += '<label class="form-check-label">' + opt.trim() + '</label>';
+                            html += '</div>';
+                        });
+                        html += '</div>';
+                        break;
+                    case 'checkbox':
+                        var checkboxes = field.options ? field.options.split(',') : [];
+                        html += '<div class="mt-2">';
+                        checkboxes.forEach(function(opt) {
+                            html += '<div class="form-check form-check-inline">';
+                            html += '<input class="form-check-input" type="checkbox" name="' + field.field_name + '[]" value="' + opt.trim() + '">';
+                            html += '<label class="form-check-label">' + opt.trim() + '</label>';
+                            html += '</div>';
+                        });
+                        html += '</div>';
+                        break;
+                    case 'date':
+                        html += '<input type="date" class="form-control" name="' + field.field_name + '"' + (field.is_required ? ' required' : '') + '>';
+                        break;
+                    case 'datetime':
+                        html += '<input type="datetime-local" class="form-control" name="' + field.field_name + '"' + (field.is_required ? ' required' : '') + '>';
+                        break;
+                    case 'image':
+                        html += '<div class="input-group">';
+                        html += '<input type="text" class="form-control" name="' + field.field_name + '" placeholder="' + placeholder + '"' + (field.is_required ? ' required' : '') + '>';
+                        html += '<button class="btn btn-outline-secondary" type="button" onclick="selectImage(\'' + field.field_name + '\')">选择图片</button>';
+                        html += '</div>';
+                        break;
+                    case 'file':
+                        html += '<input type="file" class="form-control" name="' + field.field_name + '"';
+                        if (field.is_required) html += ' required';
+                        html += '>';
+                        break;
+                    case 'editor':
+                        html += '<textarea class="form-control" name="' + field.field_name + '" rows="10" placeholder="' + placeholder + '"' + (field.is_required ? ' required' : '') + '></textarea>';
+                        html += '<div class="form-text">富文本编辑器（可扩展）</div>';
+                        break;
+                    case 'category':
+                        html += '<select class="form-select" name="' + field.field_name + '" id="categorySelect_' + field.field_name + '">';
+                        html += '<option value="">请选择栏目</option>';
+                        // 动态加载栏目选项
+                        loadCategoryOptions('categorySelect_' + field.field_name);
+                        html += '</select>';
+                        break;
+                    default:
+                        html += '<input type="text" class="form-control" name="' + field.field_name + '" placeholder="' + placeholder + '"' + (field.is_required ? ' required' : '') + '>';
+                }
+
+                if (field.tips) {
+                    html += '<div class="form-text">' + field.tips + '</div>';
+                }
+
+                html += '</div>';
+            });
+        }
+        container.innerHTML = html;
+    }
+
+    // ============ 事件绑定 ============
+
+    // 模型列表事件委托
+    document.getElementById('modelList').addEventListener('click', function(e) {
+        var btn = e.target.closest('button');
+        if (!btn) return;
+        var id = btn.getAttribute('data-id');
+        if (!id) return;
+
+        if (btn.classList.contains('btn-field-manage')) {
+            var name = btn.getAttribute('data-name');
+            var table = btn.getAttribute('data-table');
+            showFieldView(id, name, table);
+        } else if (btn.classList.contains('btn-edit-model')) {
+            openEditModel(id);
+        } else if (btn.classList.contains('btn-del-model')) {
+            deleteModel(id);
+        }
+    });
+
+    // 模型分页事件委托
+    document.getElementById('pagination').addEventListener('click', function(e) {
+        var link = e.target.closest('.page-link');
+        if (!link) return;
+        if (link.parentElement.classList.contains('disabled')) return;
+        var p = parseInt(link.getAttribute('data-page'));
+        if (p >= 1) { modelPage = p; loadModels(); }
+    });
+
+    // 字段列表事件委托
+    document.getElementById('fieldList').addEventListener('click', function(e) {
+        var btn = e.target.closest('button');
+        if (!btn) return;
+        var id = btn.getAttribute('data-id');
+        if (!id) return;
+        if (btn.classList.contains('btn-edit-field')) { openEditField(id); }
+        else if (btn.classList.contains('btn-del-field')) { deleteField(id); }
+    });
+
+    // 返回模型列表
+    document.getElementById('btnBackFromField').addEventListener('click', showListView);
+    document.getElementById('btnBackFromContent').addEventListener('click', showListView);
+
+    // 搜索模型
+    document.getElementById('btnSearch').addEventListener('click', function() {
+        modelKeyword = document.getElementById('searchName').value.trim();
+        modelPage = 1;
+        loadModels();
+    });
+    document.getElementById('btnReset').addEventListener('click', function() {
+        document.getElementById('searchName').value = '';
+        modelKeyword = '';
+        modelPage = 1;
+        loadModels();
+    });
+
+    // 添加模型 - 跳转到可视化拖拽构建器
+    document.getElementById('btnAddModel').addEventListener('click', function() {
+        window.location.href = '/admin/cms-model/builder';
+    });
+
+    // 保存模型
+    document.getElementById('btnSaveModel').addEventListener('click', function() {
+        var id = document.getElementById('modelId').value;
+        var name = document.getElementById('modelName').value.trim();
+        var table_name = document.getElementById('tableName').value.trim();
+        if (!name) { showToast('请输入模型名称', 'danger'); return; }
+        if (!table_name) { showToast('请输入数据表名', 'danger'); return; }
+        if (!/^[a-z][a-z0-9_]*$/.test(table_name)) { showToast('表名格式不正确', 'danger'); return; }
+        var data = {
+            name: name, table_name: table_name,
+            description: document.getElementById('modelDesc').value.trim(),
+            sort: parseInt(document.getElementById('modelSort').value) || 0,
+            status: parseInt(document.getElementById('modelStatus').value)
+        };
+        var url = id ? '/admin/model/' + id : '/admin/model';
+        var method = id ? 'PUT' : 'POST';
+        api(url, method, data, function(err, result) {
+            if (err) { showToast('网络错误', 'danger'); return; }
+            if (result.code === 200) {
+                showToast(id ? '更新成功' : '创建成功');
+                bootstrap.Modal.getInstance(document.getElementById('modelModal')).hide();
+                loadModels();
+            } else { showToast(result.msg || '保存失败', 'danger'); }
+        });
+    });
+
+    // 编辑模型
+    function openEditModel(id) {
+        api('/admin/model/' + id, 'GET', null, function(err, result) {
+            if (err || result.code !== 200) { showToast(result.msg || '加载失败', 'danger'); return; }
+            var d = result.data;
+            document.getElementById('modelId').value = d.id;
+            document.getElementById('modelName').value = d.name;
+            document.getElementById('tableName').value = d.table_name;
+            document.getElementById('tableName').readOnly = true;
+            document.getElementById('modelDesc').value = d.description || '';
+            document.getElementById('modelSort').value = d.sort || 0;
+            document.getElementById('modelStatus').value = d.status;
+            document.getElementById('modelModalTitle').textContent = '编辑模型';
+            new bootstrap.Modal(document.getElementById('modelModal')).show();
+        });
+    }
+
+    // 删除模型
+    function deleteModel(id) {
+        if (!confirm('确定要删除该模型吗？这将同时删除对应的数据表和所有数据！')) return;
+        api('/admin/model/' + id, 'DELETE', null, function(err, result) {
+            if (err) { showToast('网络错误', 'danger'); return; }
+            if (result.code === 200) { showToast('删除成功'); loadModels(); }
+            else { showToast(result.msg || '删除失败', 'danger'); }
+        });
+    }
+
+    // 添加字段
+    document.getElementById('btnAddField').addEventListener('click', function() {
+        document.getElementById('fieldId').value = '';
+        document.getElementById('fieldForm').reset();
+        document.getElementById('fieldNameDb').readOnly = false;
+        document.getElementById('fieldModalTitle').textContent = '添加字段';
+        document.getElementById('optionsField').style.display = 'none';
+        new bootstrap.Modal(document.getElementById('fieldModal')).show();
+    });
+
+    // 字段类型切换
+    document.getElementById('fieldType').addEventListener('change', function() {
+        var t = this.value;
+        document.getElementById('optionsField').style.display = (t === 'select' || t === 'radio' || t === 'checkbox') ? 'block' : 'none';
+    });
+
+    // 保存字段
+    document.getElementById('btnSaveField').addEventListener('click', function() {
+        var id = document.getElementById('fieldId').value;
+        var field_name = document.getElementById('fieldName').value.trim();
+        var field_name_db = document.getElementById('fieldNameDb').value.trim();
+        var field_type = document.getElementById('fieldType').value;
+        var options = document.getElementById('fieldOptions').value.trim();
+        if (!field_name) { showToast('请输入字段名称', 'danger'); return; }
+        if (!field_name_db) { showToast('请输入字段名', 'danger'); return; }
+        if (!/^[a-z][a-z0-9_]*$/.test(field_name_db)) { showToast('字段名格式不正确', 'danger'); return; }
+        if ((field_type === 'select' || field_type === 'radio' || field_type === 'checkbox') && !options) {
+            showToast('请输入选项值', 'danger'); return;
+        }
+        var data = {
+            field_name: field_name, field_name_db: field_name_db, field_type: field_type,
+            sort: parseInt(document.getElementById('fieldSort').value) || 0,
+            is_required: document.getElementById('fieldRequired').checked ? 1 : 0,
+            is_show: document.getElementById('fieldShow').checked ? 1 : 0,
+            default_value: document.getElementById('fieldDefault').value.trim(),
+            validate_rule: document.getElementById('fieldValidate').value.trim(),
+            tips: document.getElementById('fieldTips').value.trim(),
+            options: options
+        };
+        var url = id ? '/admin/model/field/' + id : '/admin/model/' + currentModelId + '/field';
+        var method = id ? 'PUT' : 'POST';
+        api(url, method, data, function(err, result) {
+            if (err) { showToast('网络错误', 'danger'); return; }
+            if (result.code === 200) {
+                showToast(id ? '更新成功' : '创建成功');
+                bootstrap.Modal.getInstance(document.getElementById('fieldModal')).hide();
+                loadFields();
+            } else { showToast(result.msg || '保存失败', 'danger'); }
+        });
+    });
+
+    // 编辑字段
+    function openEditField(id) {
+        api('/admin/model/field/' + id, 'GET', null, function(err, result) {
+            if (err || result.code !== 200) { showToast(result.msg || '加载失败', 'danger'); return; }
+            var d = result.data;
+            document.getElementById('fieldId').value = d.id;
+            document.getElementById('fieldName').value = d.field_label || d.field_name || '';
+            document.getElementById('fieldNameDb').value = d.field_name || '';
+            document.getElementById('fieldNameDb').readOnly = true;
+            document.getElementById('fieldType').value = d.field_type;
+            document.getElementById('fieldSort').value = d.sort || 0;
+            document.getElementById('fieldRequired').checked = d.is_required == 1;
+            document.getElementById('fieldShow').checked = d.is_show == 1;
+            document.getElementById('fieldDefault').value = d.default_value || '';
+            document.getElementById('fieldValidate').value = d.validate_rule || '';
+            document.getElementById('fieldTips').value = d.tips || '';
+            document.getElementById('fieldOptions').value = d.options || '';
+            var t = d.field_type;
+            document.getElementById('optionsField').style.display = (t === 'select' || t === 'radio' || t === 'checkbox') ? 'block' : 'none';
+            document.getElementById('fieldModalTitle').textContent = '编辑字段';
+            new bootstrap.Modal(document.getElementById('fieldModal')).show();
+        });
+    }
+
+    // 删除字段
+    function deleteField(id) {
+        if (!confirm('确定要删除该字段吗？')) return;
+        api('/admin/model/field/' + id, 'DELETE', null, function(err, result) {
+            if (err) { showToast('网络错误', 'danger'); return; }
+            if (result.code === 200) { showToast('删除成功'); loadFields(); }
+            else { showToast(result.msg || '删除失败', 'danger'); }
+        });
+    }
+
+    // ============ 内容管理事件绑定 ============
+
+    // 搜索内容
+    document.getElementById('btnSearchContent').addEventListener('click', function() {
+        contentKeyword = document.getElementById('searchContent').value.trim();
+        contentPage = 1;
+        loadContentList();
+    });
+    document.getElementById('btnResetContent').addEventListener('click', function() {
+        document.getElementById('searchContent').value = '';
+        contentKeyword = '';
+        contentPage = 1;
+        loadContentList();
+    });
+
+    // 全选/取消全选
+    document.getElementById('selectAllContent').addEventListener('change', function() {
+        var checked = this.checked;
+        document.querySelectorAll('.select-content-item').forEach(function(item) {
+            item.checked = checked;
+        });
+    });
+
+    // 批量删除内容
+    document.getElementById('btnBatchDelete').addEventListener('click', function() {
+        var selectedIds = Array.from(document.querySelectorAll('.select-content-item:checked')).map(function(item) {
+            return parseInt(item.value);
+        });
+        if (selectedIds.length === 0) {
+            showToast('请选择要删除的内容', 'danger')
+            return;
+        }
+        if (!confirm('确定要删除选中的 ' + selectedIds.length + ' 条内容吗？此操作不可恢复！')) return;
+        api('/admin/model/' + currentModelId + '/content-batch-delete', 'POST', { ids: selectedIds }, function(err, result) {
+            if (err) { showToast('网络错误', 'danger'); return; }
+            if (result.code === 200) {
+                showToast(result.message || '删除成功', 'success');
+                document.getElementById('selectAllContent').checked = false;
+                loadContentList();
+            } else {
+                showToast(result.message || '删除失败', 'danger')
+            }
+        });
+    });
+
+    // 添加内容
+    document.getElementById('btnAddContent').addEventListener('click', function() {
+        document.getElementById('contentId').value = '';
+        document.getElementById('contentForm').reset();
+        document.getElementById('contentModalTitle').textContent = '添加内容';
+        renderContentFormFields();
+        new bootstrap.Modal(document.getElementById('contentModal')).show();
+    });
+
+    // 内容列表事件委托
+    document.getElementById('contentList').addEventListener('click', function(e) {
+        var btn = e.target.closest('button');
+        if (!btn) return;
+        var id = btn.getAttribute('data-id');
+        if (!id) return;
+        if (btn.classList.contains('btn-edit-content')) {
+            openEditContent(id);
+        } else if (btn.classList.contains('btn-delete-content')) {
+            deleteContent(id);
+        }
+    });
+
+    // 保存内容
+    document.getElementById('btnSaveContent').addEventListener('click', function() {
+        var id = document.getElementById('contentId').value;
+        var form = document.getElementById('contentForm');
+        var data = {};
+        var errors = [];
+
+        // 收集表单数据
+        if (currentContentModelInfo && currentContentModelInfo.fields) {
+            currentContentModelInfo.fields.forEach(function(field) {
+                if (!field.is_show) return;
+                var input = form.querySelector('[name="' + field.field_name + '"]');
+                if (!input) return;
+
+                var value;
+                if (field.field_type === 'checkbox') {
+                    var checkboxes = form.querySelectorAll('[name="' + field.field_name + '[]"]:checked');
+                    var values = Array.from(checkboxes).map(function(cb) { return cb.value; });
+                    value = values.join(',');
+                    if (field.is_required && !value) {
+                        errors.push((field.field_label || field.field_name) + ' 不能为空');
+                    }
+                } else {
+                    value = input.value;
+                    if (field.is_required && !value) {
+                        errors.push((field.field_label || field.field_name) + ' 不能为空');
+                    }
+                }
+
+                // 类型转换
+                if (value) {
+                    if (field.field_type === 'number' || field.field_type === 'switch') {
+                        data[field.field_name] = parseInt(value);
+                    } else if (field.field_type === 'float') {
+                        data[field.field_name] = parseFloat(value);
+                    } else {
+                        data[field.field_name] = value;
+                    }
+                }
+            });
+        }
+
+        if (errors.length > 0) {
+            showToast(errors.join('；'), 'danger')
+            return;
+        }
+
+        var url = id ? '/admin/model/' + currentModelId + '/content/' + id : '/admin/model/' + currentModelId + '/content';
+        var method = id ? 'PUT' : 'POST';
+        api(url, method, data, function(err, result) {
+            if (err) { showToast('网络错误', 'danger'); return; }
+            if (result.code === 200) {
+                showToast(result.message || (id ? '更新成功' : '创建成功'), 'success');
+                bootstrap.Modal.getInstance(document.getElementById('contentModal')).hide();
+                loadContentList();
+            } else {
+                showToast(result.message || '删除失败', 'danger')
+            }
+        });
+    });
+
+    // 编辑内容
+    function openEditContent(id) {
+        api('/admin/model/' + currentModelId + '/content/' + id, 'GET', null, function(err, result) {
+            if (err || result.code !== 200) {
+                showToast(result.msg || '加载失败', 'danger')
+                return;
+            }
+            document.getElementById('contentId').value = id;
+            document.getElementById('contentModalTitle').textContent = '编辑内容';
+            renderContentFormFields();
+
+            // 填充数据
+            var data = result.data;
+            if (currentContentModelInfo && currentContentModelInfo.fields) {
+                currentContentModelInfo.fields.forEach(function(field) {
+                    if (!field.is_show) return;
+                    var input = document.querySelector('[name="' + field.field_name + '"]');
+                    if (!input) return;
+
+                    if (field.field_type === 'checkbox') {
+                        var values = data[field.field_name] ? data[field.field_name].split(',') : [];
+                        values.forEach(function(val) {
+                            var checkbox = document.querySelector('[name="' + field.field_name + '[]"][value="' + val + '"]');
+                            if (checkbox) checkbox.checked = true;
+                        });
+                    } else if (field.field_type === 'radio') {
+                        var radio = document.querySelector('[name="' + field.field_name + '"][value="' + data[field.field_name] + '"]');
+                        if (radio) radio.checked = true;
+                    } else {
+                        input.value = data[field.field_name] || '';
+                    }
+                });
+            }
+            new bootstrap.Modal(document.getElementById('contentModal')).show();
+        });
+    }
+
+    // 删除内容
+    function deleteContent(id) {
+        if (!confirm('确定要删除该内容吗？此操作不可恢复！')) return;
+        api('/admin/model/' + currentModelId + '/content/' + id, 'DELETE', null, function(err, result) {
+            if (err) { showToast('网络错误', 'danger'); return; }
+            if (result.code === 200) {
+                showToast('删除成功', 'success');
+                loadContentList();
+            } else {
+                showToast(result.message || '删除失败', 'danger')
+            }
+        });
+    }
+
+    // 内容分页事件委托
+    document.getElementById('contentPagination').addEventListener('click', function(e) {
+        var link = e.target.closest('.page-link');
+        if (!link) return;
+        if (link.parentElement.classList.contains('disabled')) return;
+        var p = parseInt(link.getAttribute('data-page'));
+        if (p >= 1) { contentPage = p; loadContentList(); }
+    });
+
+    // ============ 图片选择器 ============
+    var pickerCurrentField = null;   // 当前正在选择图片的字段名
+    var pickerPage = 1, pickerLimit = 24, pickerKeyword = '';
+    var pickerSelectedUrl = null;    // 当前选中的图片URL
+
+    // 打开图片选择器
+    window.selectImage = function(fieldName) {
+        pickerCurrentField = fieldName;
+        pickerPage = 1;
+        pickerKeyword = '';
+        pickerSelectedUrl = null;
+        document.getElementById('pickerSearch').value = '';
+        document.getElementById('pickerManualUrl').value = '';
+        document.getElementById('pickerGrid').innerHTML = '<div class="text-center text-muted py-5">加载中...</div>';
+        document.getElementById('pickerPagination').innerHTML = '';
+        loadPickerImages();
+        new bootstrap.Modal(document.getElementById('imagePickerModal')).show();
+    };
+
+    // 加载附件库图片
+    function loadPickerImages() {
+        var url = '/admin/attachment/list?type=image&page=' + pickerPage + '&limit=' + pickerLimit;
+        if (pickerKeyword) url += '&keyword=' + encodeURIComponent(pickerKeyword);
+        adminFetch(url)
+            .then(function(r) { return r; })
+            .then(function(result) {
+                if (result.code === 200) {
+                    renderPickerGrid(result.data.list || []);
+                    renderPickerPagination(result.data.total || 0);
+                    document.getElementById('pickerCount').textContent = '共 ' + (result.data.total || 0) + ' 张图片';
+                } else {
+                    document.getElementById('pickerGrid').innerHTML = '<div class="text-center text-muted py-5">加载失败</div>';
+                }
+            })
+            .catch(function() {
+                document.getElementById('pickerGrid').innerHTML = '<div class="text-center text-muted py-5">加载失败，请检查网络</div>';
+            });
+    }
+
+    // 渲染图片网格
+    function renderPickerGrid(list) {
+        var grid = document.getElementById('pickerGrid');
+        if (!list.length) {
+            grid.innerHTML = '<div class="text-center text-muted py-5" style="grid-column:1/-1;">暂无图片，请先上传</div>';
+            return;
+        }
+        var html = '';
+        for (var i = 0; i < list.length; i++) {
+            var item = list[i];
+            var imgUrl = item.full_url || item.url || '';
+            var isSelected = pickerSelectedUrl === imgUrl;
+            html += '<div class="picker-item' + (isSelected ? ' selected' : '') + '" data-url="' + imgUrl + '" onclick="pickerSelectItem(this, \'' + imgUrl.replace(/'/g, "\\'") + '\')">';
+            html += '<div class="picker-thumb"><img src="' + imgUrl + '" alt="' + (item.original_name || item.name || '') + '" loading="lazy"></div>';
+            html += '<div class="picker-name" title="' + (item.original_name || item.name || '') + '">' + (item.original_name || item.name || '') + '</div>';
+            html += '</div>';
+        }
+        grid.innerHTML = html;
+    }
+
+    // 选中图片
+    function pickerSelectItem(el, url) {
+        document.querySelectorAll('.picker-item').forEach(function(item) { item.classList.remove('selected'); });
+        el.classList.add('selected');
+        pickerSelectedUrl = url;
+        document.getElementById('pickerManualUrl').value = url;
+    }
+
+    // 渲染分页
+    function renderPickerPagination(total) {
+        var totalPages = Math.ceil(total / pickerLimit);
+        var el = document.getElementById('pickerPagination');
+        if (totalPages <= 1) { el.innerHTML = ''; return; }
+        var html = '<nav><ul class="pagination pagination-sm">';
+        html += '<li class="page-item ' + (pickerPage <= 1 ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="pickerGoPage(' + (pickerPage - 1) + ')">上一页</a></li>';
+        var start = Math.max(1, pickerPage - 2), end = Math.min(totalPages, pickerPage + 2);
+        if (start > 1) { html += '<li class="page-item"><a class="page-link" href="javascript:void(0)" onclick="pickerGoPage(1)">1</a></li>'; if (start > 2) html += '<li class="page-item disabled"><span class="page-link">...</span></li>'; }
+        for (var i = start; i <= end; i++) {
+            html += '<li class="page-item ' + (i === pickerPage ? 'active' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="pickerGoPage(' + i + ')">' + i + '</a></li>';
+        }
+        if (end < totalPages) { if (end < totalPages - 1) html += '<li class="page-item disabled"><span class="page-link">...</span></li>'; html += '<li class="page-item"><a class="page-link" href="javascript:void(0)" onclick="pickerGoPage(' + totalPages + ')">' + totalPages + '</a></li>'; }
+        html += '<li class="page-item ' + (pickerPage >= totalPages ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="pickerGoPage(' + (pickerPage + 1) + ')">下一页</a></li>';
+        html += '</ul></nav>';
+        el.innerHTML = html;
+    }
+    function pickerGoPage(p) { pickerPage = p; loadPickerImages(); }
+
+    // 搜索
+    function pickerSearch() {
+        pickerKeyword = document.getElementById('pickerSearch').value.trim();
+        pickerPage = 1;
+        loadPickerImages();
+    }
+
+    // 上传新图片
+    function pickerUpload() {
+        var input = document.getElementById('pickerUploadInput');
+        input.onchange = function() {
+            if (!input.files.length) return;
+            var formData = new FormData();
+            for (var i = 0; i < input.files.length; i++) {
+                formData.append('file', input.files[i]);
+            }
+            // 使用 uploadFetch（不带 Content-Type，让浏览器自动设置 multipart）
+            var token = localStorage.getItem('admin_token') || '';
+            fetch('/admin/attachment/upload', {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer ' + token },
+                body: formData
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(result) {
+                if (result.code === 200) {
+                    showToast('上传成功', 'success');
+                    loadPickerImages();
+                } else {
+                    showToast(result.message || '上传失败', 'danger');
+                }
+            })
+            .catch(function() { showToast('上传失败', 'danger'); });
+            input.value = '';
+        };
+        input.click();
+    }
+
+    // 确认选择按钮
+    document.getElementById('btnConfirmPicker').addEventListener('click', function() {
+        var url = pickerSelectedUrl || document.getElementById('pickerManualUrl').value.trim();
+        if (!url) {
+            showToast('请选择一张图片或输入URL', 'warning');
+            return;
+        }
+        if (pickerCurrentField) {
+            var input = document.querySelector('[name="' + pickerCurrentField + '"]');
+            if (input) input.value = url;
+        }
+        bootstrap.Modal.getInstance(document.getElementById('imagePickerModal')).hide();
+    });
+
+    // ============ 初始化 ============
+    loadModels();
+})();
+</script>
+{/block}

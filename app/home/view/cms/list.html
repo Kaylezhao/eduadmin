@@ -1,0 +1,167 @@
+{extend name="base" /}
+
+{block name="head"}
+<meta name="keywords" content="{$keywords|default=''}">
+<!-- Open Graph -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="{$title}">
+<meta property="og:description" content="{$description}">
+<meta property="og:site_name" content="{$siteName}">
+{/block}
+
+{block name="content"}
+<div class="page-container">
+    <div class="container">
+        <div class="row">
+            <!-- 主内容 -->
+            <div class="col-lg-8">
+                <div class="content-area">
+                    <div class="area-header">
+                        <h1 class="area-title">{$channel.name}</h1>
+                        {notempty name="channel.seo_description"}
+                        <p class="area-desc">{$channel.seo_description}</p>
+                        {/notempty}
+                    </div>
+
+                    <!-- 内容列表 -->
+                    {notempty name="list"}
+                    <div class="article-list">
+                        {foreach name="list" item="item"}
+                        <a href="{\app\common\service\UrlService::detail($item)}" class="article-list-item">
+                            <div class="ali-thumb">
+                                {notempty name="item.thumb"}
+                                <img src="{$item.thumb}" alt="{$item.title}">
+                                {else}
+                                <div class="ali-thumb-placeholder">
+                                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                                </div>
+                                {/notempty}
+                            </div>
+                            <div class="ali-content">
+                                <div class="ali-meta">
+                                    {notempty name="item.published_at"}
+                                    <span class="ali-date">{$item.published_at|date='Y-m-d'}</span>
+                                    {/notempty}
+                                    <span class="ali-views">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                                        {$item.views|default=0}
+                                    </span>
+                                </div>
+                                <h3 class="ali-title">{$item.title}</h3>
+                                <p class="ali-excerpt">{php}echo mb_substr(strip_tags($item['description'] ?? $item['content'] ?? ''), 0, 120);{/php}...</p>
+                                <div class="ali-footer">
+                                    <span class="ali-read-more">
+                                        阅读全文
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                                    </span>
+                                </div>
+                            </div>
+                        </a>
+                        {/foreach}
+                    </div>
+
+                    <!-- 分页 -->
+                    {notempty name="list"}
+                    <div class="pagination-wrapper">
+                        <nav>
+                            <ul class="pagination justify-content-center">
+                                {if condition="$list->currentPage() > 1"}
+                                <li class="page-item">
+                                    <a class="page-link" href="{\app\common\service\UrlService::channelPage($channel['slug'], $list->currentPage()-1)}">上一页</a>
+                                </li>
+                                {/if}
+
+                                {php}
+                                $totalPages = $list->lastPage();
+                                $currentPage = $list->currentPage();
+                                $start = max(1, $currentPage - 2);
+                                $end = min($totalPages, $currentPage + 2);
+                                if ($end - $start < 4) {
+                                    $start = max(1, $end - 4);
+                                    $end = min($totalPages, $start + 4);
+                                }
+                                {/php}
+
+                                {if condition="$start > 1"}
+                                <li class="page-item"><a class="page-link" href="{\app\common\service\UrlService::channelPage($channel['slug'], 1)}">1</a></li>
+                                {if condition="$start > 2"}<li class="page-item disabled"><span class="page-link">...</span></li>{/if}
+                                {/if}
+
+                                {for start="$start" end="$end+1"}
+                                <li class="page-item {if condition='$list->currentPage() == $i'}active{/if}">
+                                    <a class="page-link" href="{\app\common\service\UrlService::channelPage($channel['slug'], $i)}">{$i}</a>
+                                </li>
+                                {/for}
+
+                                {if condition="$end < $totalPages"}
+                                {if condition="$end < $totalPages - 1"}<li class="page-item disabled"><span class="page-link">...</span></li>{/if}
+                                <li class="page-item"><a class="page-link" href="{\app\common\service\UrlService::channelPage($channel['slug'], $totalPages)}">{$totalPages}</a></li>
+                                {/if}
+
+                                {if condition="$list->currentPage() < $list->lastPage()"}
+                                <li class="page-item">
+                                    <a class="page-link" href="{\app\common\service\UrlService::channelPage($channel['slug'], $list->currentPage()+1)}">下一页</a>
+                                </li>
+                                {/if}
+                            </ul>
+                        </nav>
+                    </div>
+                    {/notempty}
+                    {else/}
+                    <div class="empty-state">
+                        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                        <p>暂无内容</p>
+                        <a href="/" class="btn btn-primary btn-sm">返回首页</a>
+                    </div>
+                    {/notempty}
+                </div>
+            </div>
+
+            <!-- 侧边栏 -->
+            <div class="col-lg-4">
+                <aside class="sidebar">
+                    <!-- 栏目信息 -->
+                    <div class="sidebar-widget">
+                        <h4 class="widget-title">栏目信息</h4>
+                        <p class="text-muted">{$channel.name}，共 {$contentCount|default=0} 篇内容</p>
+                    </div>
+
+                    <!-- 子栏目 -->
+                    {notempty name="children"}
+                    <div class="sidebar-widget">
+                        <h4 class="widget-title">子栏目</h4>
+                        <ul class="category-list">
+                            {foreach name="children" item="child"}
+                            <li><a href="{\app\common\service\UrlService::channel($child['slug'])}">{$child.name}</a></li>
+                            {/foreach}
+                        </ul>
+                    </div>
+                    {/notempty}
+
+                    <!-- 热门标签 -->
+                    {notempty name="hotTags"}
+                    <div class="sidebar-widget">
+                        <h4 class="widget-title">热门标签</h4>
+                        <div class="tag-cloud">
+                            {foreach name="hotTags" item="ht"}
+                            <a href="/tag/{$ht.slug}" class="tag-cloud-item">{$ht.name}<span class="tag-count">{$ht.count}</span></a>
+                            {/foreach}
+                        </div>
+                    </div>
+                    {/notempty}
+
+                    <!-- 联系我们 -->
+                    <div class="sidebar-widget contact-widget">
+                        <h4 class="widget-title">联系我们</h4>
+                        <p>有任何问题或建议，欢迎随时联系我们</p>
+                        <a href="/contact" class="btn btn-primary w-100">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+                            在线咨询
+                        </a>
+                    </div>
+                </aside>
+            </div>
+        </div>
+    </div>
+</div>
+{/block}

@@ -1,0 +1,308 @@
+{extend name="iframe_layout" /}
+
+{block name="title"}{$model.name}管理{/block}
+
+{block name="style"}
+<style>
+    .col-cell-truncate {
+        max-width: 200px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .batch-bar {
+        display: none;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 16px;
+        background: #e8f4ff;
+        border-radius: var(--radius-lg);
+        border: 1px solid var(--color-primary-border);
+        margin-bottom: 12px;
+    }
+    .batch-bar.active { display: flex; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="page-header">
+    <div>
+        <h1 class="page-header-title" id="pageTitle">{$model.name}管理</h1>
+        <p class="page-header-sub" id="pageDesc">
+            数据表：<code>{$model.table_name}</code>
+            {notempty name="model.description"}— {$model.description}{/notempty}
+        </p>
+    </div>
+    <div class="page-header-actions">
+        <button class="btn btn-primary btn-sm" id="btnAdd">
+            <i class="bi bi-plus-lg"></i> 添加内容
+        </button>
+    </div>
+</div>
+
+<!-- 搜索栏 -->
+<div class="filter-bar" style="background:var(--color-bg-container);padding:14px 16px;border-radius:var(--radius-lg);border:1px solid var(--color-border);box-shadow:var(--shadow-card);margin-bottom:16px;">
+    <input type="text" class="form-control form-control-sm" id="searchKeyword" placeholder="关键字搜索..." style="max-width:220px;">
+    <button class="btn btn-primary btn-sm" id="btnSearch"><i class="bi bi-search"></i> 查询</button>
+    <button class="btn btn-default btn-sm" id="btnReset"><i class="bi bi-arrow-counterclockwise"></i> 重置</button>
+</div>
+
+<!-- 批量操作栏 -->
+<div class="batch-bar" id="batchBar">
+    <span id="batchCount">已选 0 条</span>
+    <button class="btn btn-sm" style="background:#fff;border:1px solid #d9534f;color:#d9534f;" id="btnBatchDelete">批量删除</button>
+    <button class="btn btn-sm btn-default" id="btnCancelBatch">取消选择</button>
+</div>
+
+<!-- 内容表格 -->
+<div class="ant-card">
+    <div class="ant-card-head">
+        <span class="ant-card-title" id="tableTitle">{$model.name}列表</span>
+        <span id="totalCountBadge" style="margin-left:8px;font-size:12px;color:var(--color-text-secondary);"></span>
+    </div>
+    <div class="ant-card-body" style="padding:0;overflow-x:auto;">
+        <table class="ant-table" id="contentTable">
+            <thead id="tableHead">
+                <tr>
+                    <th style="width:40px;"><input type="checkbox" id="checkAll" style="cursor:pointer;"></th>
+                    <th style="width:55px;">ID</th>
+                    <th>加载中...</th>
+                    <th style="width:160px;">创建时间</th>
+                    <th style="width:160px;">操作</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                <tr><td colspan="10" style="text-align:center;padding:60px;color:var(--color-text-secondary);">
+                    <i class="bi bi-hourglass-split" style="font-size:36px;opacity:0.4;display:block;margin-bottom:12px;"></i>
+                    正在加载字段配置...
+                </td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 分页 -->
+<div class="pagination-container" id="pagination"></div>
+
+{/block}
+
+{block name="script"}
+<script>
+(function() {
+    var MODEL_ID = {$model.id};
+    var MODEL_NAME = '{$model.name}';
+    var TABLE_NAME = '{$model.table_name}';
+
+    var fields = [];      // 字段配置缓存
+    var listFields = [];  // 列表展示字段（最多展示 5 个）
+    var page = 1, limit = 15, keyword = '';
+    var selectedIds = [];
+
+    // ============ 工具函数 ============
+    function getToken() { return getCsrfToken(); }
+    function showToast(msg, type) {
+        type = type || 'success';
+        var t = document.createElement('div');
+        t.className = 'alert alert-' + (type === 'success' ? 'success' : 'danger') + ' alert-dismissible fade show';
+        t.style.cssText = 'position:fixed;top:20px;right:20px;z-index:9999;min-width:220px;box-shadow:0 4px 12px rgba(0,0,0,.15);';
+        t.innerHTML = msg + '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
+        document.body.appendChild(t);
+        setTimeout(function() { t.remove(); }, 3000);
+    }
+    function api(url, method, data, cb) {
+        var opts = { method: method || 'GET', headers: { 'X-CSRF-TOKEN': getCsrfToken() } };
+        if (data && (method === 'POST' || method === 'PUT')) {
+            opts.headers['Content-Type'] = 'application/json';
+            opts.body = JSON.stringify(data);
+        }
+        fetch(url, opts)
+            .then(function(r) {
+                if (r.status === 401) { window.top.location.href = '/admin/login'; return; }
+                return r.json();
+            })
+            .then(function(res) { if (res) cb(null, res); })
+            .catch(function(e) { cb(e, null); });
+    }
+
+    // ============ 初始化字段配置 ============
+    function init() {
+        api('/admin/content/' + MODEL_ID + '/model-info', 'GET', null, function(err, res) {
+            if (err || res.code !== 200) { showToast('字段配置加载失败', 'error'); return; }
+            fields = res.data.fields || [];
+            // 列表展示：is_show=1 且不是 editor/file 类型，最多5个
+            listFields = fields.filter(function(f) {
+                return f.is_show == 1 && f.field_type !== 'editor' && f.field_type !== 'file';
+            }).slice(0, 5);
+            renderTableHead();
+            loadList();
+        });
+    }
+
+    // ============ 渲染表头 ============
+    function renderTableHead() {
+        var html = '<tr><th style="width:40px;"><input type="checkbox" id="checkAll" style="cursor:pointer;"></th>';
+        html += '<th style="width:55px;">ID</th>';
+        for (var i = 0; i < listFields.length; i++) {
+            html += '<th>' + (listFields[i].field_label || listFields[i].field_name) + '</th>';
+        }
+        html += '<th style="width:160px;">创建时间</th>';
+        html += '<th style="width:160px;">操作</th>';
+        html += '</tr>';
+        document.getElementById('tableHead').innerHTML = html;
+        // 重绑全选
+        document.getElementById('checkAll').addEventListener('change', function() {
+            var checked = this.checked;
+            document.querySelectorAll('.row-checkbox').forEach(function(cb) { cb.checked = checked; });
+            updateBatchBar();
+        });
+    }
+
+    // ============ 渲染列表 ============
+    function loadList() {
+        var url = '/admin/content/' + MODEL_ID + '/list?page=' + page + '&limit=' + limit;
+        if (keyword) url += '&keyword=' + encodeURIComponent(keyword);
+        api(url, 'GET', null, function(err, res) {
+            if (err || res.code !== 200) { showToast(res ? (res.message || '加载失败') : '网络错误', 'error'); return; }
+            renderList(res.data.list || []);
+            renderPagination(res.data.total, res.data.page, res.data.limit);
+            document.getElementById('totalCountBadge').textContent = '共 ' + res.data.total + ' 条';
+            selectedIds = [];
+            updateBatchBar();
+        });
+    }
+
+    function renderList(list) {
+        var tbody = document.getElementById('tableBody');
+        var colSpan = listFields.length + 4; // checkbox + id + fields + time + action
+        if (!list.length) {
+            tbody.innerHTML = '<tr><td colspan="' + colSpan + '" style="text-align:center;padding:60px;color:var(--color-text-secondary);"><i class="bi bi-inbox" style="font-size:48px;opacity:0.3;display:block;margin-bottom:12px;"></i>暂无内容，点击"添加内容"开始创建</td></tr>';
+            return;
+        }
+        var html = '';
+        for (var i = 0; i < list.length; i++) {
+            var row = list[i];
+            html += '<tr>';
+            html += '<td><input type="checkbox" class="row-checkbox" data-id="' + row.id + '" style="cursor:pointer;"></td>';
+            html += '<td>' + row.id + '</td>';
+            for (var j = 0; j < listFields.length; j++) {
+                var f = listFields[j];
+                var val = row[f.field_name];
+                val = val === null || val === undefined ? '-' : val;
+                if (f.field_type === 'image' && val && val !== '-') {
+                    html += '<td><img src="' + val + '" style="width:48px;height:48px;object-fit:cover;border-radius:4px;" onerror="this.src=\'\'"></td>';
+                } else if (f.field_type === 'switch') {
+                    html += '<td><span class="ant-tag ' + (val == 1 ? 'ant-tag-success' : 'ant-tag-default') + '">' + (val == 1 ? '是' : '否') + '</span></td>';
+                } else {
+                    var display = String(val);
+                    if (display.length > 30) display = display.substring(0, 30) + '...';
+                    html += '<td><span class="col-cell-truncate" title="' + String(val).replace(/"/g, '&quot;') + '">' + escHtml(display) + '</span></td>';
+                }
+            }
+            html += '<td style="font-size:12px;color:var(--color-text-secondary);">' + (row.create_time || '-') + '</td>';
+            html += '<td><div class="action-group">' +
+                '<button class="action-btn btn-edit" data-id="' + row.id + '">编辑</button>' +
+                '<button class="action-btn danger btn-delete" data-id="' + row.id + '">删除</button>' +
+                '</div></td>';
+            html += '</tr>';
+        }
+        tbody.innerHTML = html;
+
+        // 行复选框
+        document.querySelectorAll('.row-checkbox').forEach(function(cb) {
+            cb.addEventListener('change', function() { updateBatchBar(); });
+        });
+    }
+
+    function escHtml(s) {
+        return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    // ============ 分页 ============
+    function renderPagination(total, p, lim) {
+        var totalP = Math.ceil(total / lim) || 1;
+        var el = document.getElementById('pagination');
+        if (totalP <= 1) { el.innerHTML = ''; return; }
+        var h = '<button class="btn btn-default btn-sm btn-page" data-page="' + (p - 1) + '" ' + (p <= 1 ? 'disabled' : '') + '>上一页</button>';
+        var s = Math.max(1, p - 2), e = Math.min(totalP, p + 2);
+        if (s > 1) { h += '<button class="btn btn-default btn-sm btn-page" data-page="1">1</button>'; if (s > 2) h += '<span class="pagination-ellipsis">...</span>'; }
+        for (var i = s; i <= e; i++) h += '<button class="btn btn-' + (i === p ? 'primary' : 'default') + ' btn-sm btn-page" data-page="' + i + '">' + i + '</button>';
+        if (e < totalP) { if (e < totalP - 1) h += '<span class="pagination-ellipsis">...</span>'; h += '<button class="btn btn-default btn-sm btn-page" data-page="' + totalP + '">' + totalP + '</button>'; }
+        h += '<button class="btn btn-default btn-sm btn-page" data-page="' + (p + 1) + '" ' + (p >= totalP ? 'disabled' : '') + '>下一页</button>';
+        el.innerHTML = h;
+    }
+
+    // ============ 批量操作栏 ============
+    function updateBatchBar() {
+        var cbs = document.querySelectorAll('.row-checkbox:checked');
+        selectedIds = Array.from(cbs).map(function(c) { return parseInt(c.getAttribute('data-id')); });
+        var bar = document.getElementById('batchBar');
+        if (selectedIds.length > 0) {
+            bar.classList.add('active');
+            document.getElementById('batchCount').textContent = '已选 ' + selectedIds.length + ' 条';
+        } else {
+            bar.classList.remove('active');
+        }
+    }
+
+    // ============ 事件绑定 ============
+    document.getElementById('tableBody').addEventListener('click', function(e) {
+        var btn = e.target.closest('button');
+        if (!btn) return;
+        var id = btn.getAttribute('data-id');
+        if (btn.classList.contains('btn-edit')) {
+            window.top.document.querySelector('#mainFrame').src = '/admin/content/' + MODEL_ID + '/edit/' + id;
+        } else if (btn.classList.contains('btn-delete')) {
+            deleteRow(id);
+        }
+    });
+
+    document.getElementById('pagination').addEventListener('click', function(e) {
+        var btn = e.target.closest('.btn-page');
+        if (!btn || btn.disabled) return;
+        var p = parseInt(btn.getAttribute('data-page'));
+        if (p >= 1) { page = p; loadList(); }
+    });
+
+    document.getElementById('btnAdd').addEventListener('click', function() {
+        window.top.document.querySelector('#mainFrame').src = '/admin/content/' + MODEL_ID + '/add';
+    });
+
+    document.getElementById('btnSearch').addEventListener('click', function() {
+        keyword = document.getElementById('searchKeyword').value.trim();
+        page = 1; loadList();
+    });
+    document.getElementById('btnReset').addEventListener('click', function() {
+        document.getElementById('searchKeyword').value = '';
+        keyword = ''; page = 1; loadList();
+    });
+    document.getElementById('searchKeyword').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') { keyword = this.value.trim(); page = 1; loadList(); }
+    });
+
+    document.getElementById('btnBatchDelete').addEventListener('click', function() {
+        if (!selectedIds.length) return;
+        if (!confirm('确定要删除选中的 ' + selectedIds.length + ' 条内容吗？')) return;
+        api('/admin/content/' + MODEL_ID + '/batch-delete', 'POST', { ids: selectedIds.join(',') }, function(err, res) {
+            if (res && res.code === 200) { showToast(res.message || '删除成功'); loadList(); }
+            else { showToast(res ? (res.message || '删除失败') : '网络错误', 'error'); }
+        });
+    });
+
+    document.getElementById('btnCancelBatch').addEventListener('click', function() {
+        document.querySelectorAll('.row-checkbox, #checkAll').forEach(function(c) { c.checked = false; });
+        updateBatchBar();
+    });
+
+    function deleteRow(id) {
+        if (!confirm('确定要删除该条内容吗？')) return;
+        api('/admin/content/' + MODEL_ID + '/' + id, 'DELETE', null, function(err, res) {
+            if (res && res.code === 200) { showToast('删除成功'); loadList(); }
+            else { showToast(res ? (res.message || '删除失败') : '网络错误', 'error'); }
+        });
+    }
+
+    // ============ 初始化 ============
+    init();
+})();
+</script>
+{/block}

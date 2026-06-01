@@ -1,0 +1,1085 @@
+{extend name="iframe_layout" /}
+
+{block name="title"}URL配置与SEO{/block}
+
+{block name="style"}
+<style>
+    .url-config-layout {
+        display: grid;
+        grid-template-columns: 1fr 420px;
+        gap: 20px;
+    }
+    @media (max-width: 1200px) {
+        .url-config-layout { grid-template-columns: 1fr; }
+    }
+
+    /* 左侧配置卡片 */
+    .config-card {
+        background: var(--color-bg-container);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-card);
+        overflow: hidden;
+    }
+
+    /* 顶部 Tab 导航 */
+    .config-tabs {
+        display: flex;
+        border-bottom: 1px solid var(--color-border-light);
+        padding: 0 20px;
+        background: var(--color-bg-hover);
+        gap: 0;
+    }
+    .config-tab {
+        padding: 12px 20px;
+        font-size: 13.5px;
+        font-weight: 500;
+        color: var(--color-text-secondary);
+        background: none;
+        border: none;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        font-family: var(--font);
+        transition: all var(--transition);
+        white-space: nowrap;
+    }
+    .config-tab:hover { color: var(--color-primary); }
+    .config-tab.active {
+        color: var(--color-primary);
+        border-bottom-color: var(--color-primary);
+        font-weight: 600;
+    }
+    .config-tab i { margin-right: 6px; }
+
+    /* 配置内容区 */
+    .config-body { padding: 24px; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* 表单样式 */
+    .form-section-title {
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--color-text-heading);
+        margin-bottom: 16px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--color-border-light);
+    }
+    .form-item {
+        margin-bottom: 16px;
+    }
+    .form-item label {
+        display: block;
+        font-size: 13.5px;
+        font-weight: 500;
+        color: var(--color-text-secondary);
+        margin-bottom: 5px;
+    }
+    .form-item .hint {
+        font-size: 12px;
+        color: var(--color-text-tertiary);
+        margin-top: 4px;
+    }
+    .form-item .hint code {
+        background: var(--color-bg-hover);
+        padding: 1px 6px;
+        border-radius: 3px;
+        font-size: 11px;
+    }
+
+    /* 单选组 */
+    .radio-group {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+    .radio-group label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 10px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--color-border-light);
+        font-size: 13px;
+        font-weight: 400;
+        color: var(--color-text-base);
+        cursor: pointer;
+        transition: all var(--transition);
+        margin-bottom: 0;
+    }
+    .radio-group label:hover { background: var(--color-bg-hover); border-color: var(--color-primary-border); }
+    .radio-group input[type="radio"] { accent-color: var(--color-primary); }
+    .radio-group input[type="radio"]:checked + span { font-weight: 500; color: var(--color-primary); }
+
+    /* 右侧生成面板 */
+    .generate-card {
+        background: var(--color-bg-container);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-card);
+        padding: 20px;
+        height: fit-content;
+        position: sticky;
+        top: 16px;
+    }
+    .generate-card h6 {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--color-text-heading);
+        margin-bottom: 14px;
+    }
+    .gen-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--color-border-light);
+        gap: 8px;
+    }
+    .gen-item:last-child { border-bottom: none; }
+    .gen-label { font-size: 13px; font-weight: 500; }
+    .gen-select { width: 120px; font-size: 12px; }
+
+    /* 策略开关区 */
+    .strategy-section {
+        margin-top: 20px;
+        padding-top: 16px;
+        border-top: 1px solid var(--color-border-light);
+    }
+    .strategy-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 6px 0;
+    }
+    .strategy-item span { font-size: 13px; color: var(--color-text-secondary); }
+
+    /* Toggle */
+    .toggle-switch {
+        position: relative;
+        width: 40px; height: 22px;
+        flex-shrink: 0;
+    }
+    .toggle-switch input {
+        opacity: 0; width: 0; height: 0;
+        position: absolute;
+    }
+    .toggle-slider {
+        position: absolute;
+        cursor: pointer;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: var(--color-border);
+        border-radius: 11px;
+        transition: all var(--transition);
+    }
+    .toggle-slider::before {
+        content: '';
+        position: absolute;
+        height: 16px; width: 16px;
+        left: 3px; bottom: 3px;
+        background: #fff;
+        border-radius: 50%;
+        box-shadow: 0 1px 3px rgba(0,0,0,.15);
+        transition: all var(--transition);
+    }
+    .toggle-switch input:checked + .toggle-slider {
+        background: var(--color-primary);
+    }
+    .toggle-switch input:checked + .toggle-slider::before {
+        transform: translateX(18px);
+    }
+
+    /* 状态标签 */
+    .stat-badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 10px;
+        font-size: 12px;
+        font-weight: 500;
+        margin-left: 4px;
+    }
+    .stat-badge.success { background: var(--c-success-bg); color: var(--c-success-text); }
+    .stat-badge.info { background: var(--c-info-bg); color: var(--c-info-text); }
+
+    /* 友情链接列表 */
+    .friend-link-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+        background: var(--color-bg-hover);
+        border-radius: var(--radius-sm);
+        margin-bottom: 8px;
+    }
+    .friend-link-item .link-name { font-weight: 500; font-size: 13px; }
+    .friend-link-item .link-url { font-size: 12px; color: var(--color-text-tertiary); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .friend-link-item .btn-remove { color: var(--color-error); cursor: pointer; padding: 0 4px; }
+
+    /* 生成日志 */
+    .gen-log {
+        margin-top: 14px;
+        padding: 10px;
+        background: var(--color-bg-hover);
+        border-radius: var(--radius-sm);
+        font-size: 12px;
+        color: var(--color-text-secondary);
+        max-height: 200px;
+        overflow-y: auto;
+        display: none;
+    }
+    .gen-log.show { display: block; }
+    .gen-log .log-line { padding: 2px 0; }
+    .gen-log .log-line.ok { color: var(--c-success-text); }
+    .gen-log .log-line.err { color: var(--color-error); }
+
+    /* 右侧面板滚动 */
+    .generate-card {
+        max-height: calc(100vh - 100px);
+        overflow-y: auto;
+    }
+
+    /* 生成分区卡片 */
+    .gen-section {
+        margin-bottom: 18px;
+        padding-bottom: 18px;
+        border-bottom: 1px solid var(--color-border-light);
+    }
+    .gen-section:last-of-type { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+    .gen-section .section-header {
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--color-text-heading);
+        margin-bottom: 10px;
+    }
+    .gen-section .section-header i { margin-right: 5px; }
+
+    /* 内联表单行 */
+    .gen-form-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 8px;
+    }
+    .gen-form-row label {
+        font-size: 12px;
+        color: var(--color-text-secondary);
+        white-space: nowrap;
+        min-width: 60px;
+        margin-bottom: 0;
+        font-weight: 400;
+    }
+    .gen-form-row .form-control-sm,
+    .gen-form-row .form-select-sm {
+        font-size: 12px;
+        height: 30px;
+    }
+
+    /* 模式条件区 */
+    .gen-condition {
+        display: none;
+        margin-top: 8px;
+        padding: 8px 10px;
+        background: var(--color-bg-hover);
+        border-radius: var(--radius-sm);
+    }
+    .gen-condition.show { display: block; }
+
+    /* 首页模板选择器 */
+    .template-link {
+        font-size: 11px;
+        color: var(--color-primary);
+        cursor: pointer;
+        white-space: nowrap;
+    }
+    .template-link:hover { text-decoration: underline; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="url-config-layout">
+    <!-- 左侧：配置区 -->
+    <div class="config-card">
+        <!-- 顶部 Tab -->
+        <div class="config-tabs">
+            <button class="config-tab active" onclick="switchTab('seo', this)">
+                <i class="bi bi-search"></i> SEO设置
+            </button>
+            <button class="config-tab" onclick="switchTab('url', this)">
+                <i class="bi bi-link-45deg"></i> URL配置
+            </button>
+            <button class="config-tab" onclick="switchTab('sitemap', this)">
+                <i class="bi bi-diagram-3"></i> Sitemap
+            </button>
+            <button class="config-tab" onclick="switchTab('links', this)">
+                <i class="bi bi-link"></i> 友情链接
+            </button>
+        </div>
+
+        <div class="config-body">
+            <!-- ===== SEO设置 Tab ===== -->
+            <div id="tab-seo" class="tab-content active">
+                <div class="form-section-title"><i class="bi bi-search"></i> 站点级 SEO 配置</div>
+                <div class="form-item">
+                    <label>网站标题</label>
+                    <input type="text" class="form-control form-control-sm" id="cfgSeoTitle" placeholder="EduAdmin - 专业教育管理系统">
+                    <div class="hint">搜索引擎结果中显示的站点标题，建议不超过60个字符</div>
+                </div>
+                <div class="form-item">
+                    <label>关键词 (Keywords)</label>
+                    <input type="text" class="form-control form-control-sm" id="cfgSeoKeywords" placeholder="CMS,内容管理系统,教育管理">
+                    <div class="hint">多个关键词用英文逗号分隔</div>
+                </div>
+                <div class="form-item">
+                    <label>网站描述 (Description)</label>
+                    <textarea class="form-control form-control-sm" id="cfgSeoDesc" rows="3" placeholder="基于ThinkPHP 8开发的专业教育内容管理系统"></textarea>
+                    <div class="hint">建议 120 字以内，提升搜索引擎收录率</div>
+                </div>
+                <div class="mt-4 text-end">
+                    <button class="btn btn-primary btn-sm" onclick="saveSeoConfig()">
+                        <i class="bi bi-check-lg"></i> 保存SEO配置
+                    </button>
+                </div>
+            </div>
+
+            <!-- ===== URL配置 Tab ===== -->
+            <div id="tab-url" class="tab-content">
+                <div class="form-section-title"><i class="bi bi-link-45deg"></i> URL 模式</div>
+                <div class="form-item">
+                    <label>URL 模式选择</label>
+                    <div class="radio-group">
+                        <label>
+                            <input type="radio" name="urlMode" value="static" checked onchange="onUrlModeChange()">
+                            <span>静态页面 (.html) — 推荐，对SEO最友好</span>
+                        </label>
+                        <label>
+                            <input type="radio" name="urlMode" value="dynamic" onchange="onUrlModeChange()">
+                            <span>动态页面 — 适合频繁更新的内容</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-section-title mt-4">生成规则配置</div>
+                <div class="form-item">
+                    <label>页面保存目录</label>
+                    <input type="text" class="form-control form-control-sm" id="cfgHtmlDir" placeholder="留空默认根目录">
+                    <div class="hint">如填入 <code>html</code>，静态文件将保存到 public/html/ 目录下</div>
+                </div>
+                <div class="form-item">
+                    <label>栏目页面名称</label>
+                    <div class="radio-group">
+                        <label>
+                            <input type="radio" name="channelNameRule" value="parent_child" checked>
+                            <span>父级目录名称/子目录名称/ (查看例子)</span>
+                        </label>
+                        <label>
+                            <input type="radio" name="channelNameRule" value="top">
+                            <span>顶级 — 只显示当前栏目名</span>
+                        </label>
+                        <label>
+                            <input type="radio" name="channelNameRule" value="child">
+                            <span>子目录 — 只显示子目录名（不包含父级）</span>
+                        </label>
+                        <label>
+                            <input type="radio" name="channelNameRule" value="custom">
+                            <span>自定义</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="form-item">
+                    <label>文档页面名称</label>
+                    <div class="radio-group">
+                        <label>
+                            <input type="radio" name="contentNameRule" value="parent_child_id" checked>
+                            <span>父级目录名称/子目录名称/ID.html (查看例子)</span>
+                        </label>
+                        <label>
+                            <input type="radio" name="contentNameRule" value="top_id">
+                            <span>顶级/ID.html</span>
+                        </label>
+                        <label>
+                            <input type="radio" name="contentNameRule" value="child_id">
+                            <span>子目录/ID.html</span>
+                        </label>
+                        <label>
+                            <input type="radio" name="contentNameRule" value="custom">
+                            <span>自定义</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="form-item">
+                    <label>URL 后缀</label>
+                    <input type="text" class="form-control form-control-sm" id="cfgUrlSuffix" value=".html" style="max-width:150px;">
+                    <div class="hint">如 <code>.html</code>、<code>.htm</code>、留空则无后缀</div>
+                </div>
+
+                <div class="form-section-title mt-4">页面Title格式</div>
+                <div class="form-item">
+                    <label>栏目标题</label>
+                    <div class="radio-group">
+                        <label>
+                            <input type="radio" name="channelTitleRule" value="channel_page_site" checked>
+                            <span>栏目名称_第N页_网站名称</span>
+                        </label>
+                        <label>
+                            <input type="radio" name="channelTitleRule" value="channel_site">
+                            <span>栏目名称_网站名称</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="form-item">
+                    <label>文档标题</label>
+                    <div class="radio-group">
+                        <label>
+                            <input type="radio" name="contentTitleRule" value="content_site" checked>
+                            <span>内容标题_网站名称</span>
+                        </label>
+                        <label>
+                            <input type="radio" name="contentTitleRule" value="content_channel_site">
+                            <span>内容标题_栏目名称_网站名称</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="form-item">
+                    <label>标题间连接符</label>
+                    <input type="text" class="form-control form-control-sm" id="cfgTitleSep" value="-" placeholder="-" style="max-width:100px;">
+                    <div class="hint">用于连接标题各部分的符号，如 <code>-</code> <code>_</code> <code>|</code></div>
+                </div>
+
+                <div class="form-section-title mt-4">发布/编辑更新策略</div>
+                <div class="strategy-item">
+                    <span><i class="bi bi-house"></i> 更新首页</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="cfgUpdateHomepage" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                <div class="strategy-item">
+                    <span><i class="bi bi-files"></i> 更新相关栏目</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="cfgUpdateChannel" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                <div class="strategy-item">
+                    <span><i class="bi bi-arrow-left-right"></i> 更新上下篇</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="cfgUpdateNeighbors" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+
+                <div class="mt-4 text-end">
+                    <button class="btn btn-primary btn-sm" onclick="saveUrlConfig()">
+                        <i class="bi bi-check-lg"></i> 确认提交
+                    </button>
+                </div>
+            </div>
+
+            <!-- ===== Sitemap Tab ===== -->
+            <div id="tab-sitemap" class="tab-content">
+                <div class="form-section-title"><i class="bi bi-diagram-3"></i> XML 站点地图</div>
+                <div class="mb-3" style="font-size:13px;color:var(--color-text-secondary);">
+                    Sitemap 可帮助搜索引擎（Google, Bing, Baidu）更好地抓取和索引您的网站内容。
+                    生成的文件位于网站根目录：<code>/sitemap.xml</code>
+                </div>
+                <div class="form-item">
+                    <label>当前状态</label>
+                    <div id="sitemapStatus" style="font-size:13px;color:var(--color-text-tertiary);">加载中...</div>
+                </div>
+                <div class="mt-3">
+                    <button class="btn btn-primary btn-sm me-2" onclick="generateSitemap()">
+                        <i class="bi bi-arrow-repeat"></i> 生成 Sitemap
+                    </button>
+                    <a class="btn btn-outline-primary btn-sm" href="/sitemap.xml" target="_blank">
+                        <i class="bi bi-box-arrow-up-right"></i> 查看 Sitemap
+                    </a>
+                </div>
+            </div>
+
+            <!-- ===== 友情链接 Tab ===== -->
+            <div id="tab-links" class="tab-content">
+                <div class="form-section-title"><i class="bi bi-link"></i> 友情链接管理</div>
+                <div id="friendLinksList"></div>
+                <div class="mt-3 p-3" style="background:var(--color-bg-hover);border-radius:var(--radius-sm);">
+                    <div class="row g-2">
+                        <div class="col-md-4">
+                            <input type="text" class="form-control form-control-sm" id="newLinkName" placeholder="网站名称">
+                        </div>
+                        <div class="col-md-5">
+                            <input type="text" class="form-control form-control-sm" id="newLinkUrl" placeholder="https://">
+                        </div>
+                        <div class="col-md-3">
+                            <button class="btn btn-primary btn-sm w-100" onclick="addFriendLink()">
+                                <i class="bi bi-plus-lg"></i> 添加
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-3 text-end">
+                    <button class="btn btn-primary btn-sm" onclick="saveFriendLinks()">
+                        <i class="bi bi-check-lg"></i> 保存友情链接
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右侧：静态生成配置面板 -->
+    <div class="generate-card" id="generatePanel">
+        <h6><i class="bi bi-lightning-charge"></i> 静态生成配置</h6>
+
+        <!-- ===== 1. 一键生成 ===== -->
+        <div class="gen-section">
+            <div class="section-header"><i class="bi bi-globe2"></i> 一键生成</div>
+            <div class="form-item" style="margin-bottom:8px;">
+                <div class="radio-group" style="flex-direction:row;gap:12px;">
+                    <label style="flex:1;justify-content:center;font-size:11px;" onclick="onGenerateModeChange('all')">
+                        <input type="radio" name="generateMode" value="all" checked>
+                        <span>全部页面</span>
+                    </label>
+                    <label style="flex:1;justify-content:center;font-size:11px;" onclick="onGenerateModeChange('by_time')">
+                        <input type="radio" name="generateMode" value="by_time">
+                        <span>按时间</span>
+                    </label>
+                    <label style="flex:1;justify-content:center;font-size:11px;" onclick="onGenerateModeChange('by_id')">
+                        <input type="radio" name="generateMode" value="by_id">
+                        <span>按ID</span>
+                    </label>
+                </div>
+            </div>
+            <!-- 按时间条件 -->
+            <div class="gen-condition" id="condByTime">
+                <div class="gen-form-row">
+                    <label>起始时间</label>
+                    <input type="datetime-local" class="form-control form-control-sm" id="genTimeBegin">
+                </div>
+                <div class="gen-form-row">
+                    <label>截止时间</label>
+                    <input type="datetime-local" class="form-control form-control-sm" id="genTimeEnd">
+                </div>
+            </div>
+            <!-- 按ID条件 -->
+            <div class="gen-condition" id="condById">
+                <div class="gen-form-row">
+                    <label>起始ID</label>
+                    <input type="number" class="form-control form-control-sm" id="genIdBegin" placeholder="起始ID" style="width:90px;">
+                    <label style="min-width:auto;">结束ID</label>
+                    <input type="number" class="form-control form-control-sm" id="genIdEnd" placeholder="结束ID" style="width:90px;">
+                </div>
+            </div>
+            <button class="btn btn-primary btn-sm w-100 mt-2" onclick="doGenerate('all')" id="btnGenAll">
+                <i class="bi bi-lightning-charge"></i> 开始生成HTML
+            </button>
+        </div>
+
+        <!-- ===== 2. 首页生成 ===== -->
+        <div class="gen-section">
+            <div class="section-header"><i class="bi bi-house"></i> 首页生成</div>
+            <div class="gen-form-row">
+                <label>首页模板</label>
+                <input type="text" class="form-control form-control-sm" id="cfgHomepageTpl" value="index.htm" style="flex:1;">
+                <span class="template-link" onclick="pickTemplate('homepage')"><i class="bi bi-folder2-open"></i> 选择</span>
+            </div>
+            <div class="gen-form-row">
+                <label>首页路径</label>
+                <input type="text" class="form-control form-control-sm" id="cfgHomepagePath" value="./index.html" style="flex:1;">
+            </div>
+            <div class="form-item" style="margin-bottom:8px;">
+                <div class="radio-group" style="flex-direction:row;gap:8px;">
+                    <label style="flex:1;justify-content:center;font-size:11px;">
+                        <input type="radio" name="homepageMode" value="dynamic">
+                        <span>动态浏览</span>
+                    </label>
+                    <label style="flex:1;justify-content:center;font-size:11px;">
+                        <input type="radio" name="homepageMode" value="static" checked>
+                        <span>生成静态</span>
+                    </label>
+                </div>
+            </div>
+            <div style="display:flex;gap:6px;">
+                <button class="btn btn-primary btn-sm flex-fill" onclick="doGenerate('homepage')">
+                    <i class="bi bi-arrow-repeat"></i> 更新首页HTML
+                </button>
+                <a class="btn btn-outline-primary btn-sm" href="/" target="_blank" title="预览首页">
+                    <i class="bi bi-eye"></i>
+                </a>
+            </div>
+        </div>
+
+        <!-- ===== 3. 栏目生成 ===== -->
+        <div class="gen-section">
+            <div class="section-header"><i class="bi bi-files"></i> 栏目生成</div>
+            <div class="gen-form-row">
+                <label>选择栏目</label>
+                <select class="form-select form-select-sm" id="genChannelSelect" style="flex:1;">
+                    <option value="">所有栏目...</option>
+                </select>
+            </div>
+            <div class="gen-form-row">
+                <label>每页条数</label>
+                <input type="number" class="form-control form-control-sm" id="cfgChannelPageSize" value="12" style="width:80px;" min="1" max="200">
+            </div>
+            <div class="gen-form-row">
+                <label>更新子栏目</label>
+                <label class="toggle-switch" style="vertical-align:middle;">
+                    <input type="checkbox" id="cfgUpdateChildren" checked>
+                    <span class="toggle-slider"></span>
+                </label>
+                <span style="font-size:11px;color:var(--color-text-tertiary);">自动更新子栏目列表页</span>
+            </div>
+            <button class="btn btn-primary btn-sm w-100 mt-1" onclick="doGenerate('channels')">
+                <i class="bi bi-lightning-charge"></i> 开始生成HTML
+            </button>
+        </div>
+
+        <!-- ===== 4. 文档生成 ===== -->
+        <div class="gen-section">
+            <div class="section-header"><i class="bi bi-file-earmark-text"></i> 文档生成</div>
+            <div class="gen-form-row">
+                <label>文档栏目</label>
+                <select class="form-select form-select-sm" id="genContentChannelSelect" style="flex:1;">
+                    <option value="">所有栏目...</option>
+                </select>
+            </div>
+            <div class="gen-form-row">
+                <label>起始ID</label>
+                <input type="number" class="form-control form-control-sm" id="genContentIdBegin" placeholder="留空不限" style="width:90px;">
+                <label style="min-width:auto;">结束ID</label>
+                <input type="number" class="form-control form-control-sm" id="genContentIdEnd" placeholder="留空不限" style="width:90px;">
+            </div>
+            <div class="gen-form-row">
+                <label>每页条数</label>
+                <input type="number" class="form-control form-control-sm" id="cfgContentPageSize" value="12" style="width:80px;" min="1" max="200">
+                <span style="font-size:11px;color:var(--color-text-tertiary);">栏目分页用</span>
+            </div>
+            <button class="btn btn-primary btn-sm w-100 mt-1" onclick="doGenerate('contents')">
+                <i class="bi bi-lightning-charge"></i> 开始生成HTML
+            </button>
+        </div>
+
+        <!-- 生成日志 -->
+        <div class="gen-log" id="genLog"></div>
+
+        <!-- 状态统计 -->
+        <div class="strategy-section" id="statsSection" style="display:none;">
+            <div style="font-size:12px;color:var(--color-text-tertiary);">
+                <div>栏目: <span id="statChannels">-</span></div>
+                <div>已发布内容: <span id="statPublished">-</span></div>
+                <div>已生成HTML: <span id="statFiles">-</span></div>
+                <div style="margin-top:4px;">上次生成: <span id="statLastGen">-</span></div>
+            </div>
+            <button class="btn btn-outline-danger btn-sm mt-2 w-100" onclick="doClearHtml()">
+                <i class="bi bi-trash"></i> 清除所有静态文件
+            </button>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+var currentTab = 'seo';
+var friendLinks = [];
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadUrlConfig();
+    loadChannelOptions();
+    loadStats();
+    loadSeoConfig();
+    loadFriendLinks();
+    checkSitemapStatus();
+});
+
+/* ===== Tab 切换 ===== */
+function switchTab(tab, btn) {
+    currentTab = tab;
+    document.querySelectorAll('.config-tab').forEach(function(el) { el.classList.remove('active'); });
+    btn.classList.add('active');
+    document.querySelectorAll('.tab-content').forEach(function(el) { el.classList.remove('active'); });
+    document.getElementById('tab-' + tab).classList.add('active');
+}
+
+/* ===== 加载 URL 配置 ===== */
+function loadUrlConfig() {
+    adminFetch('/admin/url-config/get-config')
+    .then(function(r) { return r; })
+    .then(function(result) {
+        if (result.code === 200) {
+            var cfg = result.data || {};
+            // URL 模式
+            var modeRadio = document.querySelector('input[name="urlMode"][value="' + (cfg.url_mode || 'static') + '"]');
+            if (modeRadio) modeRadio.checked = true;
+            // 目录
+            document.getElementById('cfgHtmlDir').value = cfg.html_dir || '';
+            // 命名规则
+            setRadioVal('channelNameRule', cfg.channel_name_rule || 'parent_child');
+            setRadioVal('contentNameRule', cfg.content_name_rule || 'parent_child_id');
+            setRadioVal('channelTitleRule', cfg.channel_title_rule || 'channel_page_site');
+            setRadioVal('contentTitleRule', cfg.content_title_rule || 'content_site');
+            // 分隔符
+            document.getElementById('cfgTitleSep').value = cfg.title_separator || '-';
+            document.getElementById('cfgUrlSuffix').value = cfg.url_html_suffix || '.html';
+            // 更新策略
+            document.getElementById('cfgUpdateHomepage').checked = cfg.update_homepage !== false;
+            document.getElementById('cfgUpdateChannel').checked = cfg.update_channel !== false;
+            document.getElementById('cfgUpdateNeighbors').checked = cfg.update_neighbors !== false;
+
+            // === 右侧面板新增配置项 ===
+            // 首页配置
+            document.getElementById('cfgHomepageTpl').value = cfg.homepage_template || 'index.htm';
+            document.getElementById('cfgHomepagePath').value = cfg.homepage_path || './index.html';
+            setRadioVal('homepageMode', cfg.homepage_mode || 'static');
+            // 栏目配置
+            document.getElementById('cfgChannelPageSize').value = cfg.channel_page_size || 12;
+            document.getElementById('cfgUpdateChildren').checked = cfg.channel_update_children !== false;
+            // 文档配置
+            document.getElementById('cfgContentPageSize').value = cfg.content_page_size || 12;
+            // 一键生成模式
+            setRadioVal('generateMode', cfg.generate_mode || 'all');
+            onGenerateModeChange(cfg.generate_mode || 'all');
+        }
+    });
+}
+
+function setRadioVal(name, val) {
+    var radio = document.querySelector('input[name="' + name + '"][value="' + val + '"]');
+    if (radio) radio.checked = true;
+}
+
+function getRadioVal(name) {
+    var checked = document.querySelector('input[name="' + name + '"]:checked');
+    return checked ? checked.value : '';
+}
+
+/* ===== 加载 SEO 配置 ===== */
+function loadSeoConfig() {
+    adminFetch('/admin/config/getByGroup/seo')
+    .then(function(result) {
+        if (result.code === 200) {
+            var cfg = result.data || {};
+            document.getElementById('cfgSeoTitle').value = cfg.seo_title || '';
+            document.getElementById('cfgSeoKeywords').value = cfg.seo_keywords || '';
+            document.getElementById('cfgSeoDesc').value = cfg.seo_description || '';
+        }
+    });
+}
+
+function saveSeoConfig() {
+    var data = {};
+    data.seo_title = document.getElementById('cfgSeoTitle').value.trim();
+    data.seo_keywords = document.getElementById('cfgSeoKeywords').value.trim();
+    data.seo_description = document.getElementById('cfgSeoDesc').value.trim();
+
+    adminFetch('/admin/config/batch-update', {
+        method: 'POST',
+        body: JSON.stringify({ data: data })
+    })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast('SEO 配置已保存', 'success');
+        } else {
+            showToast(result.message || '保存失败', 'danger');
+        }
+    })
+    .catch(function() { showToast('网络错误', 'danger'); });
+}
+
+/* ===== 保存 URL 配置 ===== */
+function saveUrlConfig() {
+    var data = {
+        url_mode: getRadioVal('urlMode'),
+        html_dir: document.getElementById('cfgHtmlDir').value.trim(),
+        channel_name_rule: getRadioVal('channelNameRule'),
+        content_name_rule: getRadioVal('contentNameRule'),
+        channel_title_rule: getRadioVal('channelTitleRule'),
+        content_title_rule: getRadioVal('contentTitleRule'),
+        title_separator: document.getElementById('cfgTitleSep').value.trim() || '-',
+        url_html_suffix: document.getElementById('cfgUrlSuffix').value.trim() || '.html',
+        update_homepage: document.getElementById('cfgUpdateHomepage').checked,
+        update_channel: document.getElementById('cfgUpdateChannel').checked,
+        update_neighbors: document.getElementById('cfgUpdateNeighbors').checked,
+        // 右侧面板配置
+        homepage_template: document.getElementById('cfgHomepageTpl').value.trim() || 'index.htm',
+        homepage_path: document.getElementById('cfgHomepagePath').value.trim() || './index.html',
+        homepage_mode: getRadioVal('homepageMode') || 'static',
+        channel_page_size: parseInt(document.getElementById('cfgChannelPageSize').value) || 12,
+        channel_update_children: document.getElementById('cfgUpdateChildren').checked,
+        content_page_size: parseInt(document.getElementById('cfgContentPageSize').value) || 12,
+        generate_mode: getRadioVal('generateMode') || 'all',
+    };
+
+    adminFetch('/admin/url-config/save-config', {
+        method: 'POST',
+        body: JSON.stringify(data)
+    })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast('URL 配置已保存', 'success');
+        } else {
+            showToast(result.message || '保存失败', 'danger');
+        }
+    })
+    .catch(function() { showToast('网络错误', 'danger'); });
+}
+
+/* ===== 加载栏目选项 ===== */
+function loadChannelOptions() {
+    adminFetch('/admin/url-config/channel-options')
+    .then(function(result) {
+        if (result.code === 200) {
+            var list = result.data || [];
+            var html = '<option value="">所有栏目...</option>';
+            for (var i = 0; i < list.length; i++) {
+                var item = list[i];
+                var prefix = '';
+                for (var j = 0; j < (item._level || 0); j++) prefix += '--';
+                html += '<option value="' + item.id + '">' + prefix + (prefix ? ' ' : '') + item.name + '</option>';
+            }
+            document.getElementById('genChannelSelect').innerHTML = html;
+            document.getElementById('genContentChannelSelect').innerHTML = html;
+        }
+    });
+}
+
+/* ===== 加载状态 ===== */
+function loadStats() {
+    adminFetch('/admin/url-config/stats')
+    .then(function(result) {
+        if (result.code === 200) {
+            var s = result.data || {};
+            document.getElementById('statChannels').textContent = s.channels || 0;
+            document.getElementById('statPublished').textContent = s.content_published || 0;
+            document.getElementById('statFiles').textContent = s.html_files || 0;
+            document.getElementById('statLastGen').textContent = s.last_generated || '从未生成';
+            document.getElementById('statsSection').style.display = 'block';
+        }
+    });
+}
+
+/* ===== 一键生成 ===== */
+function doGenerate(type) {
+    var url, label;
+    var body = {};
+
+    switch (type) {
+        case 'all':
+            url = '/admin/url-config/generate-all';
+            label = '整站页面';
+            // 传递生成模式
+            body.generate_mode = getRadioVal('generateMode') || 'all';
+            if (body.generate_mode === 'by_time') {
+                body.time_begin = document.getElementById('genTimeBegin').value || '';
+                body.time_end = document.getElementById('genTimeEnd').value || '';
+            }
+            if (body.generate_mode === 'by_id') {
+                body.id_begin = document.getElementById('genIdBegin').value || '';
+                body.id_end = document.getElementById('genIdEnd').value || '';
+            }
+            break;
+        case 'homepage':
+            url = '/admin/url-config/generate-homepage';
+            label = '首页';
+            body.homepage_template = document.getElementById('cfgHomepageTpl').value.trim();
+            body.homepage_path = document.getElementById('cfgHomepagePath').value.trim();
+            body.homepage_mode = getRadioVal('homepageMode') || 'static';
+            break;
+        case 'channels':
+            var channelId = document.getElementById('genChannelSelect').value;
+            url = '/admin/url-config/generate-channels';
+            label = '栏目页';
+            body.channel_id = channelId ? parseInt(channelId) : 0;
+            body.page_size = parseInt(document.getElementById('cfgChannelPageSize').value) || 12;
+            body.update_children = document.getElementById('cfgUpdateChildren').checked;
+            break;
+        case 'contents':
+            var contentChannelId = document.getElementById('genContentChannelSelect').value;
+            url = '/admin/url-config/generate-contents';
+            label = '文档页';
+            body.channel_id = contentChannelId ? parseInt(contentChannelId) : 0;
+            body.id_begin = document.getElementById('genContentIdBegin').value || '';
+            body.id_end = document.getElementById('genContentIdEnd').value || '';
+            body.page_size = parseInt(document.getElementById('cfgContentPageSize').value) || 12;
+            break;
+        default: return;
+    }
+
+    var btn = document.getElementById('btnGenAll');
+    if (btn) btn.disabled = true;
+
+    appendLog('正在生成 ' + label + '...');
+
+    adminFetch(url, {
+        method: 'POST',
+        body: JSON.stringify(body)
+    })
+    .then(function(result) {
+        if (result.code === 200) {
+            appendLog('✅ ' + label + '生成成功: ' + JSON.stringify(result.data || result.message), 'ok');
+            showToast(result.message || '生成成功', 'success');
+        } else {
+            appendLog('❌ ' + label + '生成失败: ' + (result.message || '未知错误'), 'err');
+            showToast(result.message || '生成失败', 'danger');
+        }
+    })
+    .catch(function() {
+        appendLog('❌ ' + label + '生成失败: 网络错误', 'err');
+        showToast('网络错误', 'danger');
+    })
+    .finally(function() {
+        if (btn) btn.disabled = false;
+        loadStats();
+    });
+}
+
+function doClearHtml() {
+    if (!confirm('确定要清除所有已生成的静态 HTML 文件吗？')) return;
+
+    adminFetch('/admin/url-config/clear-html', { method: 'POST' })
+    .then(function(result) {
+        if (result.code === 200) {
+            appendLog('✅ 已清除所有静态文件', 'ok');
+            showToast('已清除', 'success');
+            loadStats();
+        } else {
+            showToast(result.message || '清除失败', 'danger');
+        }
+    });
+}
+
+/* ===== 生成日志 ===== */
+function appendLog(msg, cls) {
+    var log = document.getElementById('genLog');
+    log.classList.add('show');
+    log.innerHTML += '<div class="log-line ' + (cls || '') + '">[' + getTime() + '] ' + msg + '</div>';
+    log.scrollTop = log.scrollHeight;
+}
+
+function getTime() {
+    var d = new Date();
+    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2);
+}
+
+/* ===== Sitemap ===== */
+function generateSitemap() {
+    adminFetch('/admin/url-config/generate-sitemap', { method: 'POST' })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast('Sitemap 已生成', 'success');
+            checkSitemapStatus();
+        } else {
+            showToast(result.message || '生成失败', 'danger');
+        }
+    });
+}
+
+function checkSitemapStatus() {
+    var statusEl = document.getElementById('sitemapStatus');
+    if (!statusEl) return;
+    fetch('/sitemap.xml', { method: 'HEAD' })
+    .then(function(r) {
+        if (r.ok) {
+            var lastMod = r.headers.get('Last-Modified') || '';
+            statusEl.innerHTML = '<span class="stat-badge success">已生成</span> ' + (lastMod ? '最后修改: ' + lastMod : '');
+        } else {
+            statusEl.innerHTML = '<span class="stat-badge info">未生成</span>';
+        }
+    })
+    .catch(function() {
+        statusEl.innerHTML = '<span class="stat-badge info">未生成</span>';
+    });
+}
+
+/* ===== 友情链接 ===== */
+function loadFriendLinks() {
+    adminFetch('/admin/url-config/friend-links')
+    .then(function(result) {
+        if (result.code === 200) {
+            friendLinks = result.data || [];
+            renderFriendLinks();
+        }
+    });
+}
+
+function renderFriendLinks() {
+    var container = document.getElementById('friendLinksList');
+    if (!friendLinks || friendLinks.length === 0) {
+        container.innerHTML = '<div style="font-size:13px;color:var(--color-text-tertiary);padding:20px 0;text-align:center;">暂无友情链接</div>';
+        return;
+    }
+    var html = '';
+    for (var i = 0; i < friendLinks.length; i++) {
+        var link = friendLinks[i];
+        html += '<div class="friend-link-item">';
+        html += '<span class="link-name">' + escHtml(link.name || '') + '</span>';
+        html += '<span class="link-url">' + escHtml(link.url || '') + '</span>';
+        html += '<span class="btn-remove" onclick="removeFriendLink(' + i + ')" title="删除"><i class="bi bi-x-lg"></i></span>';
+        html += '</div>';
+    }
+    container.innerHTML = html;
+}
+
+function addFriendLink() {
+    var name = document.getElementById('newLinkName').value.trim();
+    var url = document.getElementById('newLinkUrl').value.trim();
+    if (!name) { showToast('请输入网站名称', 'warning'); return; }
+    if (!url) { showToast('请输入网址', 'warning'); return; }
+    if (!/^https?:\/\//.test(url)) { showToast('网址需以 http:// 或 https:// 开头', 'warning'); return; }
+
+    friendLinks.push({ name: name, url: url });
+    renderFriendLinks();
+    document.getElementById('newLinkName').value = '';
+    document.getElementById('newLinkUrl').value = '';
+}
+
+function removeFriendLink(index) {
+    friendLinks.splice(index, 1);
+    renderFriendLinks();
+}
+
+function saveFriendLinks() {
+    adminFetch('/admin/url-config/save-friend-links', {
+        method: 'POST',
+        body: JSON.stringify({ links: friendLinks })
+    })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast('友情链接已保存', 'success');
+        } else {
+            showToast(result.message || '保存失败', 'danger');
+        }
+    });
+}
+
+function escHtml(str) {
+    if (!str) return '';
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function onUrlModeChange() { /* 模式切换响应 */ }
+
+/* ===== 一键生成模式切换 ===== */
+function onGenerateModeChange(mode) {
+    document.getElementById('condByTime').classList.toggle('show', mode === 'by_time');
+    document.getElementById('condById').classList.toggle('show', mode === 'by_id');
+}
+
+/* ===== 首页模板选择 ===== */
+function pickTemplate(type) {
+    adminFetch('/admin/url-config/templates')
+    .then(function(result) {
+        if (result.code === 200) {
+            var tmpls = result.data || [];
+            if (tmpls.length === 0) {
+                showToast('未找到首页模板文件', 'warning');
+                return;
+            }
+            var list = tmpls.map(function(t) { return t.path; }).join('\n');
+            var chosen = prompt('可选模板文件:\n' + list + '\n\n输入模板文件名：', document.getElementById('cfgHomepageTpl').value);
+            if (chosen) {
+                document.getElementById('cfgHomepageTpl').value = chosen;
+            }
+        }
+    });
+}
+</script>
+{/block}

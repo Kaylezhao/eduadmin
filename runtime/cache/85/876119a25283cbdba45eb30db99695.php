@@ -1,0 +1,4 @@
+<?php
+//000000000000
+ exit();?>
+a:33:{s:2:"id";s:3:"int";s:10:"channel_id";s:3:"int";s:8:"model_id";s:3:"int";s:5:"title";s:6:"string";s:4:"slug";s:6:"string";s:6:"author";s:6:"string";s:6:"source";s:6:"string";s:5:"thumb";s:6:"string";s:8:"keywords";s:6:"string";s:11:"description";s:6:"string";s:7:"content";s:6:"string";s:6:"status";s:3:"int";s:9:"audit_log";s:6:"string";s:9:"seo_title";s:6:"string";s:12:"seo_keywords";s:6:"string";s:15:"seo_description";s:6:"string";s:12:"published_at";s:8:"datetime";s:10:"expired_at";s:8:"datetime";s:5:"views";s:3:"int";s:5:"likes";s:3:"int";s:8:"comments";s:3:"int";s:4:"sort";s:3:"int";s:9:"parent_id";s:3:"int";s:12:"relation_ids";s:6:"string";s:12:"access_level";s:6:"string";s:13:"allowed_roles";s:6:"string";s:10:"created_by";s:3:"int";s:10:"updated_by";s:3:"int";s:11:"create_time";s:8:"datetime";s:11:"update_time";s:8:"datetime";s:11:"delete_time";s:8:"datetime";s:3:"_pk";s:2:"id";s:8:"_autoinc";s:2:"id";}

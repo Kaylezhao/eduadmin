@@ -1,0 +1,365 @@
+{extend name="iframe_layout" /}
+
+{block name="title"}<span data-i18n="language.translation_manage">翻译管理</span>{/block}
+
+{block name="content"}
+<!-- 语言选择栏 -->
+<div class="filter-bar" style="background:var(--color-bg-container); padding:14px 16px; border-radius:var(--radius-lg); border:1px solid var(--color-border); box-shadow:var(--shadow-card); margin-bottom:16px;">
+    <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+        <span style="font-weight:500;" data-i18n="language.select_language">选择语言：</span>
+        <select class="form-select form-select-sm" id="langSelect" style="width:150px;" onchange="onLangChange()">
+            {volist name="langs" id="lang"}
+            <option value="{$lang.code}" {eq name="lang.code" value="$langCode"}selected{/eq}>{$lang.name}</option>
+            {/volist}
+        </select>
+        
+        <span style="margin-left:20px; font-weight:500;" data-i18n="language.module_filter">模块筛选：</span>
+        <select class="form-select form-select-sm" id="moduleSelect" style="width:150px;" onchange="loadData()">
+            <option value="" data-i18n="common.all_module">全部模块</option>
+            <option value="common" data-i18n="language.module_common">通用</option>
+            <option value="article" data-i18n="language.module_article">文章</option>
+            <option value="category" data-i18n="language.module_category">栏目</option>
+            <option value="admin" data-i18n="language.module_admin">管理员</option>
+            <option value="role" data-i18n="language.module_role">角色</option>
+            <option value="permission" data-i18n="language.module_permission">权限</option>
+            <option value="log" data-i18n="language.module_log">日志</option>
+            <option value="language" data-i18n="language.module_language">语言</option>
+            <option value="config" data-i18n="language.module_config">配置</option>
+        </select>
+        
+        <input type="text" class="form-control form-control-sm" data-i18n-placeholder="language.search_key_placeholder" placeholder="搜索翻译键..." id="searchKeyword" style="max-width:180px; margin-left:12px;" onkeyup="onSearchKeyup(event)">
+        <button class="btn btn-primary btn-sm" onclick="loadData()"><i class="bi bi-search"></i> 查询</button>
+        <button class="btn btn-default btn-sm" onclick="resetSearch()"><i class="bi bi-arrow-clockwise"></i> 重置</button>
+        
+        <span style="margin-left:20px; font-size:12px;" class="text-muted">
+            <kbd>Ctrl</kbd>+<kbd>S</kbd> 保存全部
+        </span>
+
+        <button class="btn btn-primary btn-sm" onclick="exportTemplate()">
+            <i class="bi bi-download"></i> <span data-i18n="language.export_template">导出模板</span>
+        </button>
+        
+        <button class="btn btn-success btn-sm" style="margin-left:auto;" onclick="saveAll()">
+            <i class="bi bi-check-lg"></i> <span data-i18n="language.save_all">保存全部</span>
+        </button>
+    </div>
+</div>
+
+<!-- 翻译进度 -->
+<div class="filter-bar" id="translationProgress" style="background:var(--color-bg-container); padding:12px 16px; border-radius:var(--radius-lg); border:1px solid var(--color-border); box-shadow:var(--shadow-card); margin-bottom:16px; display:none;">
+    <div style="display:flex; align-items:center; gap:20px; flex-wrap:wrap;">
+        <span id="progressText" style="font-weight:500;"></span>
+        <div style="flex:1; min-width:200px; max-width:400px; height:10px; background:var(--c-bg-muted); border-radius:5px; overflow:hidden;">
+            <div id="progressBar" style="height:100%; width:0%; background:linear-gradient(90deg, #3b82f6, #10b981); border-radius:5px; transition:width 0.4s ease;"></div>
+        </div>
+        <span id="progressPercent" class="text-muted" style="font-size:13px; min-width:80px;"></span>
+    </div>
+</div>
+
+<!-- 翻译列表 -->
+<div class="ant-card">
+    <div class="ant-card-head">
+        <span class="ant-card-title" data-i18n="language.translation_list">翻译列表</span>
+        <span id="totalCount" class="text-muted" style="font-weight:normal; margin-left:8px;"></span>
+        <span id="modifiedCount" style="color:var(--c-warning); font-weight:normal; margin-left:8px; display:none;"></span>
+    </div>
+    <div class="ant-card-body" style="padding:0;">
+        <table class="table table-hover" style="margin:0;">
+            <thead>
+                <tr>
+                    <th style="width:100px;" data-i18n="language.module">模块</th>
+                    <th style="width:180px;" data-i18n="language.translation_key">翻译键 (Key)</th>
+                    <th style="width:220px;" data-i18n="language.default_value">默认值 (中文)</th>
+                    <th data-i18n="language.translation_value">翻译值</th>
+                    <th style="width:90px;" data-i18n="common.actions">操作</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                <tr><td colspan="5" class="text-muted" style="text-align:center;padding:40px;">加载中...</td></tr>
+            </tbody>
+        </table>
+        <div class="pagination-container" id="pagination"></div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+var currentPage = 1;
+var pageSize = 50;
+var currentLang = '{$langCode}';
+var modifiedTranslations = {}; // 记录修改过的翻译
+
+function loadData() {
+    var module = document.getElementById('moduleSelect').value;
+    var keyword = document.getElementById('searchKeyword').value;
+    
+    var url = '/admin/language/translation-list?page=' + currentPage + '&limit=' + pageSize + '&lang_code=' + currentLang;
+    if (module) url += '&module=' + module;
+    if (keyword) url += '&keyword=' + encodeURIComponent(keyword);
+
+    adminFetch(url)
+    .then(function(r) { return r; })
+    .then(function(result) {
+        if (result.code === 200) {
+            renderTable(result.data.list || []);
+            renderPagination(result.data.total || 0);
+            document.getElementById('totalCount').textContent = '共 ' + (result.data.total || 0) + ' 条';
+            
+            // 显示翻译进度
+            updateProgress(result.data);
+        } else {
+            showToast(result.msg || '加载失败', 'danger')
+        }
+    })
+    .catch(function(e) {
+        showToast('网络错误', 'danger')
+    });
+}
+
+// 更新翻译进度
+function updateProgress(data) {
+    var list = data.list || [];
+    var translated = 0;
+    var total = list.length;
+    
+    for (var i = 0; i < list.length; i++) {
+        if (list[i].lang_value && list[i].lang_value.trim() !== '') {
+            translated++;
+        }
+    }
+    
+    var percent = total > 0 ? Math.round(translated / total * 100) : 0;
+    
+    var progressEl = document.getElementById('translationProgress');
+    var barEl = document.getElementById('progressBar');
+    var textEl = document.getElementById('progressText');
+    var percentEl = document.getElementById('progressPercent');
+    var modifiedEl = document.getElementById('modifiedCount');
+    
+    if (currentLang !== 'zh-cn') {
+        progressEl.style.display = 'flex';
+        textEl.textContent = '本页翻译进度:';
+        barEl.style.width = percent + '%';
+        percentEl.textContent = translated + '/' + total + ' (' + percent + '%)';
+    } else {
+        progressEl.style.display = 'none';
+    }
+    
+    // 显示已修改数量
+    var modifiedCount = Object.keys(modifiedTranslations).length;
+    if (modifiedCount > 0) {
+        modifiedEl.style.display = 'inline';
+        modifiedEl.textContent = '已修改 ' + modifiedCount + ' 条';
+    } else {
+        modifiedEl.style.display = 'none';
+    }
+}
+
+function renderTable(list) {
+    var tbody = document.getElementById('tableBody');
+    if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-muted" style="text-align:center;padding:40px;">暂无数据</td></tr>';
+        return;
+    }
+    
+    var defaultLang = 'zh-cn';
+    var html = '';
+    for (var i = 0; i < list.length; i++) {
+        var item = list[i];
+        var defaultKey = item.module + '.' + item.lang_key;
+        var defaultValue = item.default_value || defaultLang;
+        
+        // 检查是否有修改
+        var inputValue = modifiedTranslations[item.id] !== undefined ? modifiedTranslations[item.id] : item.lang_value;
+        var isModified = modifiedTranslations[item.id] !== undefined && modifiedTranslations[item.id] !== item.lang_value;
+        var modifiedClass = isModified ? ' style="background:var(--c-warning-bg); border-color:var(--c-warning-border);"' : '';
+        
+        html += '<tr data-id="' + item.id + '">'
+            + '<td><span class="badge bg-secondary">' + item.module + '</span></td>'
+            + '<td><code style="font-size:12px;">' + item.lang_key + '</code></td>'
+            + '<td><span class="text-muted" style="font-size:13px;">' + escapeHtml(defaultValue) + '</span></td>'
+            + '<td>'
+            + '<input type="text" class="form-control form-control-sm" id="input_' + item.id + '" value="' + escapeHtml(inputValue) + '" placeholder="请输入翻译..." oninput="onInput(' + item.id + ', this.value)"' + modifiedClass + '>'
+            + '</td>'
+            + '<td>'
+            + '<button class="btn btn-sm btn-outline-primary" onclick="saveOne(' + item.id + ')"><i class="bi bi-check"></i> 保存</button>'
+            + '<button class="btn btn-sm btn-default" onclick="resetOne(' + item.id + ', \'' + escapeHtml(item.lang_value) + '\')" style="margin-left:4px;"><i class="bi bi-arrow-counterclockwise"></i> 重置</button>'
+            + '</td></tr>';
+    }
+    tbody.innerHTML = html;
+}
+
+function onInput(id, value) {
+    modifiedTranslations[id] = value;
+    var input = document.getElementById('input_' + id);
+    input.style.background = 'var(--c-warning-bg)';
+    input.style.borderColor = 'var(--c-warning-border)';
+}
+
+function renderPagination(total) {
+    var tp = Math.ceil(total / pageSize);
+    var c = document.getElementById('pagination');
+    if (tp <= 1) { c.innerHTML = ''; return; }
+    
+    var html = '<nav><ul class="pagination pagination-sm">';
+    html += '<li class="page-item ' + (currentPage <= 1 ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + (currentPage - 1) + ')">上一页</a></li>';
+    
+    for (var i = 1; i <= tp; i++) {
+        if (i === 1 || i === tp || (i >= currentPage - 2 && i <= currentPage + 2))
+            html += '<li class="page-item ' + (i === currentPage ? 'active' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + i + ')">' + i + '</a></li>';
+        else if (i === currentPage - 3 || i === currentPage + 3)
+            html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+    }
+    
+    html += '<li class="page-item ' + (currentPage >= tp ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + (currentPage + 1) + ')">下一页</a></li>';
+    html += '</ul></nav>';
+    c.innerHTML = html;
+}
+
+function goPage(p) {
+    currentPage = p;
+    loadData();
+}
+
+function resetSearch() {
+    document.getElementById('moduleSelect').value = '';
+    document.getElementById('searchKeyword').value = '';
+    currentPage = 1;
+    loadData();
+}
+
+function onLangChange() {
+    currentLang = document.getElementById('langSelect').value;
+    modifiedTranslations = {};
+    currentPage = 1;
+    loadData();
+    
+    // 更新 URL
+    var url = new URL(window.location.href);
+    url.searchParams.set('lang_code', currentLang);
+    window.history.pushState({}, '', url);
+}
+
+function saveOne(id) {
+    var value = document.getElementById('input_' + id).value;
+    
+    adminFetch('/admin/language/save-translation', {
+        method: 'POST',
+        body: JSON.stringify({ id: id, lang_value: value })
+    })
+    .then(function(r) { return r; })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast('保存成功', 'success');
+            delete modifiedTranslations[id];
+            // 移除修改样式
+            var input = document.getElementById('input_' + id);
+            input.style.background = '';
+            input.style.borderColor = '';
+            updateModifiedCount();
+        } else {
+            showToast(result.msg || '保存失败', 'danger');
+        }
+    })
+    .catch(function(e) {
+        showToast('网络错误', 'danger')
+    });
+}
+
+// 重置单条翻译
+function resetOne(id, originalValue) {
+    document.getElementById('input_' + id).value = originalValue;
+    delete modifiedTranslations[id];
+    var input = document.getElementById('input_' + id);
+    input.style.background = '';
+    input.style.borderColor = '';
+    updateModifiedCount();
+}
+
+// 更新修改数量
+function updateModifiedCount() {
+    var modifiedCount = Object.keys(modifiedTranslations).length;
+    var modifiedEl = document.getElementById('modifiedCount');
+    if (modifiedCount > 0) {
+        modifiedEl.style.display = 'inline';
+        modifiedEl.textContent = '已修改 ' + modifiedCount + ' 条';
+    } else {
+        modifiedEl.style.display = 'none';
+    }
+}
+
+function saveAll() {
+    var ids = Object.keys(modifiedTranslations);
+    if (ids.length === 0) {
+        showToast('没有修改的内容', 'info');
+        return;
+    }
+    
+    var translations = {};
+    for (var i = 0; i < ids.length; i++) {
+        var id = ids[i];
+        translations[id] = modifiedTranslations[id];
+    }
+    
+    adminFetch('/admin/language/batch-save-translation', {
+        method: 'POST',
+        body: JSON.stringify({ translations: translations })
+    })
+    .then(function(r) { return r; })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast('保存成功', 'success');
+            modifiedTranslations = {};
+            loadData();
+        } else {
+            showToast(result.msg || '保存失败', 'danger');
+        }
+    })
+    .catch(function(e) {
+        showToast('网络错误', 'danger')
+    });
+}
+
+function exportTemplate() {
+    window.open('/admin/language/export-template?lang_code=' + currentLang, '_blank');
+}
+
+function escapeHtml(text) {
+    if (!text) return '';
+    var div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+// 搜索框回车搜索
+function onSearchKeyup(event) {
+    if (event.key === 'Enter') {
+        currentPage = 1;
+        loadData();
+    }
+}
+
+// 键盘快捷键
+document.addEventListener('keydown', function(e) {
+    if (e.ctrlKey && e.key === 's') {
+        e.preventDefault();
+        saveAll();
+    }
+});
+
+function showToast(message, type) {
+    var cls = type === 'error' || type === 'danger' ? 'danger' : (type === 'info' || type === 'warning' ? type : 'success');
+    var toast = document.createElement('div');
+    toast.className = 'alert alert-' + cls + ' alert-dismissible fade show';
+    toast.style.cssText = 'position:fixed;top:20px;right:20px;z-index:9999;min-width:200px;';
+    toast.innerHTML = message + '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
+    document.body.appendChild(toast);
+    setTimeout(function() { toast.remove(); }, 3000);
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadData();
+});
+</script>
+{/block}

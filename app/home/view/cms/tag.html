@@ -1,0 +1,100 @@
+{extend name="base" /}
+
+{block name="head"}
+<meta name="keywords" content="{$keywords|default=''}">
+{/block}
+
+{block name="content"}
+<div class="page-container">
+    <div class="container">
+        <div class="row">
+            <div class="col-lg-8">
+                <div class="content-area">
+                    <div class="area-header">
+                        <h1 class="area-title">标签：{$tag.name}</h1>
+                        <p class="area-desc">共 {$tag.count|default=0} 篇文章</p>
+                    </div>
+
+                    {notempty name="list"}
+                    <div class="article-list">
+                        {foreach name="list" item="item"}
+                        <a href="{\app\common\service\UrlService::detail($item)}" class="article-list-item">
+                            <div class="ali-thumb">
+                                {notempty name="item.thumb"}
+                                <img src="{$item.thumb}" alt="{$item.title}">
+                                {else}
+                                <div class="ali-thumb-placeholder">
+                                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                                </div>
+                                {/notempty}
+                            </div>
+                            <div class="ali-content">
+                                <div class="ali-meta">
+                                    {notempty name="item.published_at"}
+                                    <span class="ali-date">{$item.published_at|date='Y-m-d'}</span>
+                                    {/notempty}
+                                    <span class="ali-views">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                                        {$item.views|default=0}
+                                    </span>
+                                </div>
+                                <h3 class="ali-title">{$item.title}</h3>
+                                <p class="ali-excerpt">{php}echo mb_substr(strip_tags($item['description'] ?? $item['content'] ?? ''), 0, 120);{/php}...</p>
+                            </div>
+                        </a>
+                        {/foreach}
+                    </div>
+
+                    <!-- 分页 -->
+                    <div class="pagination-wrapper">
+                        <nav>
+                            <ul class="pagination justify-content-center">
+                                {if condition="$list->currentPage() > 1"}
+                                <li class="page-item"><a class="page-link" href="/tag/{$tag.slug}?page={$list->currentPage()-1}">上一页</a></li>
+                                {/if}
+                                {php}
+                                $tp = $list->lastPage();
+                                $cp = $list->currentPage();
+                                $start = max(1, $cp - 2);
+                                $end = min($tp, $cp + 2);
+                                {/php}
+                                {for start="$start" end="$end+1"}
+                                <li class="page-item {if condition='$list->currentPage() == $i'}active{/if}">
+                                    <a class="page-link" href="/tag/{$tag.slug}?page={$i}">{$i}</a>
+                                </li>
+                                {/for}
+                                {if condition="$list->currentPage() < $list->lastPage()"}
+                                <li class="page-item"><a class="page-link" href="/tag/{$tag.slug}?page={$list->currentPage()+1}">下一页</a></li>
+                                {/if}
+                            </ul>
+                        </nav>
+                    </div>
+                    {else/}
+                    <div class="empty-state">
+                        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <p>暂无相关文章</p>
+                        <a href="/" class="btn btn-primary btn-sm">返回首页</a>
+                    </div>
+                    {/notempty}
+                </div>
+            </div>
+
+            <!-- 侧边栏 -->
+            <div class="col-lg-4">
+                <aside class="sidebar">
+                    {notempty name="hotTags"}
+                    <div class="sidebar-widget">
+                        <h4 class="widget-title">热门标签</h4>
+                        <div class="tag-cloud">
+                            {foreach name="hotTags" item="ht"}
+                            <a href="/tag/{$ht.slug}" class="tag-cloud-item {if condition='$ht.id == $tag.id'}active{/if}">{$ht.name}<span class="tag-count">{$ht.count}</span></a>
+                            {/foreach}
+                        </div>
+                    </div>
+                    {/notempty}
+                </aside>
+            </div>
+        </div>
+    </div>
+</div>
+{/block}

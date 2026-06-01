@@ -1,0 +1,416 @@
+{extend name="iframe_layout" /}
+
+{block name="style"}
+<style>
+.builder-canvas { min-height: 400px; border: 2px dashed var(--color-border); border-radius: var(--radius-lg); padding: 1rem; background: var(--color-bg-hover); transition: all var(--transition); }
+.builder-canvas.drag-over { border-color: var(--color-primary); background: var(--color-primary-bg); }
+.canvas-placeholder { text-align: center; padding: 3rem 1rem; color: var(--color-text-tertiary); }
+.field-palette-item { padding: .5rem .75rem; margin-bottom: .5rem; background: var(--color-bg-hover); border: 1px solid var(--color-border); border-radius: var(--radius-md); cursor: move; transition: all .2s; font-size: 13px; }
+.field-palette-item:hover { background: var(--color-bg-active); border-color: var(--color-primary); }
+.field-palette-item i { margin-right: .5rem; }
+.canvas-field { padding: .75rem; margin-bottom: .5rem; background: var(--color-bg-container); border: 1px solid var(--color-border); border-radius: var(--radius-md); cursor: pointer; transition: all .2s; position: relative; }
+.canvas-field:hover { border-color: var(--color-primary); box-shadow: 0 2px 4px rgba(0,0,0,.08); }
+.canvas-field.selected { border-color: var(--color-primary); background: var(--color-primary-bg); }
+.canvas-field .field-actions { position: absolute; top: .5rem; right: .5rem; display: none; }
+.canvas-field:hover .field-actions { display: flex; gap: 4px; }
+.property-panel .form-label { font-weight: 600; font-size: .875rem; }
+.preview-panel { min-height: 300px; }
+.preview-field { margin-bottom: .75rem; }
+.preview-field label { color: var(--color-text-heading); }
+.preview-field .form-label { font-weight: 600; font-size: .875rem; color: var(--color-text-heading); }
+/* Card header fix */
+.model-builder .card { background: var(--color-bg-container); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
+.model-builder .card-header { background: var(--color-bg-container); border-bottom: 1px solid var(--color-border); color: var(--color-text-heading); }
+.model-builder .card-body { color: var(--color-text-base); }
+/* Dark mode */
+[data-bs-theme="dark"] .builder-canvas { background: var(--color-bg-hover); border-color: var(--color-border); }
+[data-bs-theme="dark"] .canvas-field { background: var(--color-bg-container); }
+[data-bs-theme="dark"] .canvas-field:hover { box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+[data-bs-theme="dark"] .field-palette-item { background: var(--color-bg-hover); }
+</style>
+{/block}
+
+{block name="content"}
+<div class="model-builder">
+  <!-- 顶部工具栏 -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-3">
+          <label class="form-label">模型名称 <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" id="modelName" placeholder="如：产品模型">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">模型标识 <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" id="modelSlug" placeholder="如：product">
+          <small class="text-muted">小写字母、数字、下划线</small>
+        </div>
+        <div class="col-md-6 d-flex align-items-end justify-content-end gap-2">
+          <button class="btn btn-outline-secondary" onclick="previewModel()"><i class="bi bi-eye"></i> 预览</button>
+          <button class="btn btn-outline-primary" onclick="exportModel()"><i class="bi bi-download"></i> 导出JSON</button>
+          <button class="btn btn-primary" onclick="saveModel()"><i class="bi bi-check-lg"></i> 保存模型</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 主内容区 -->
+  <div class="row g-3">
+    <!-- 左侧：字段面板 -->
+    <div class="col-md-2">
+      <div class="card h-100">
+        <div class="card-header py-2"><strong>字段面板</strong></div>
+        <div class="card-body" style="overflow-y:auto;">
+          <h6 class="text-muted mb-2 small">基础字段</h6>
+          <div class="field-palette-item" draggable="true" data-field-type="text"><i class="bi bi-fonts"></i>单行文本</div>
+          <div class="field-palette-item" draggable="true" data-field-type="textarea"><i class="bi bi-textarea"></i>多行文本</div>
+          <div class="field-palette-item" draggable="true" data-field-type="number"><i class="bi bi-123"></i>数字</div>
+          <div class="field-palette-item" draggable="true" data-field-type="date"><i class="bi bi-calendar"></i>日期</div>
+          <div class="field-palette-item" draggable="true" data-field-type="datetime"><i class="bi bi-calendar-event"></i>日期时间</div>
+
+          <h6 class="text-muted mb-2 mt-3 small">选择字段</h6>
+          <div class="field-palette-item" draggable="true" data-field-type="radio"><i class="bi bi-circle"></i>单选</div>
+          <div class="field-palette-item" draggable="true" data-field-type="checkbox"><i class="bi bi-check-square"></i>多选</div>
+          <div class="field-palette-item" draggable="true" data-field-type="select"><i class="bi bi-caret-down"></i>下拉选择</div>
+
+          <h6 class="text-muted mb-2 mt-3 small">媒体字段</h6>
+          <div class="field-palette-item" draggable="true" data-field-type="image"><i class="bi bi-image"></i>图片</div>
+          <div class="field-palette-item" draggable="true" data-field-type="images"><i class="bi bi-images"></i>多图</div>
+          <div class="field-palette-item" draggable="true" data-field-type="file"><i class="bi bi-paperclip"></i>文件</div>
+
+          <h6 class="text-muted mb-2 mt-3 small">高级字段</h6>
+          <div class="field-palette-item" draggable="true" data-field-type="editor"><i class="bi bi-pencil"></i>富文本</div>
+          <div class="field-palette-item" draggable="true" data-field-type="relation"><i class="bi bi-link"></i>关联内容</div>
+          <div class="field-palette-item" draggable="true" data-field-type="switch"><i class="bi bi-toggle-on"></i>开关</div>
+          <div class="field-palette-item" draggable="true" data-field-type="color"><i class="bi bi-palette"></i>颜色选择器</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 中间：画布 -->
+    <div class="col-md-5">
+      <div class="card h-100">
+        <div class="card-header py-2 d-flex justify-content-between align-items-center">
+          <strong>表单布局</strong>
+          <div class="btn-group btn-group-sm">
+            <button class="btn btn-outline-secondary active" data-layout="vertical" onclick="setLayout('vertical',this)">垂直</button>
+            <button class="btn btn-outline-secondary" data-layout="horizontal" onclick="setLayout('horizontal',this)">水平</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="builder-canvas" id="builderCanvas">
+            <div class="canvas-placeholder" id="canvasPlaceholder">
+              <i class="bi bi-arrow-left-circle" style="font-size:2rem;"></i>
+              <p class="mt-2">从左侧拖拽字段到此处</p>
+            </div>
+            <div id="fieldList"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧：属性配置 -->
+    <div class="col-md-2">
+      <div class="card h-100">
+        <div class="card-header py-2"><strong>字段属性</strong></div>
+        <div class="card-body" id="propertyPanel">
+          <p class="text-muted">请选择一个字段进行配置</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 最右：预览 -->
+    <div class="col-md-3">
+      <div class="card h-100">
+        <div class="card-header py-2"><strong>实时预览</strong></div>
+        <div class="card-body preview-panel" id="previewPanel">
+          <p class="text-muted">预览将在这里显示</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{/block}
+
+{block name="script"}
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+'use strict';
+
+var fieldCounter = 0, selectedFieldId = null, fieldList = [], formLayout = 'vertical';
+
+// 构建带认证的请求头
+function authHeaders(extra) {
+    var headers = extra || {};
+    var csrf = getCsrfToken();
+    if (csrf) headers['X-CSRF-TOKEN'] = csrf;
+    headers['Accept'] = 'application/json';
+    return headers;
+}
+
+var fieldTypeDefaults = {
+  text: { label:'单行文本', icon:'bi-fonts', allowOptions:false },
+  textarea: { label:'多行文本', icon:'bi-textarea-resize', allowOptions:false },
+  number: { label:'数字', icon:'bi-123', allowOptions:false },
+  date: { label:'日期', icon:'bi-calendar', allowOptions:false },
+  datetime: { label:'日期时间', icon:'bi-calendar-event', allowOptions:false },
+  radio: { label:'单选', icon:'bi-circle', allowOptions:true },
+  checkbox: { label:'多选', icon:'bi-check-square', allowOptions:true },
+  select: { label:'下拉选择', icon:'bi-caret-down', allowOptions:true },
+  image: { label:'图片', icon:'bi-image', allowOptions:false },
+  images: { label:'多图', icon:'bi-images', allowOptions:false },
+  file: { label:'文件', icon:'bi-paperclip', allowOptions:false },
+  editor: { label:'富文本', icon:'bi-pencil', allowOptions:false },
+  relation: { label:'关联内容', icon:'bi-link', allowOptions:false },
+  switch: { label:'开关', icon:'bi-toggle-on', allowOptions:false },
+  color: { label:'颜色选择器', icon:'bi-palette', allowOptions:false }
+};
+
+document.addEventListener('DOMContentLoaded', function() {
+  initDragAndDrop();
+  loadModelForEdit();
+});
+
+function initDragAndDrop() {
+  document.querySelectorAll('.field-palette-item').forEach(function(item) {
+    item.addEventListener('dragstart', function(e) {
+      e.dataTransfer.setData('fieldType', this.dataset.fieldType);
+      this.classList.add('dragging');
+    });
+    item.addEventListener('dragend', function() { this.classList.remove('dragging'); });
+  });
+
+  var canvas = document.getElementById('builderCanvas');
+  canvas.addEventListener('dragover', function(e) { e.preventDefault(); this.classList.add('drag-over'); });
+  canvas.addEventListener('dragleave', function() { this.classList.remove('drag-over'); });
+  canvas.addEventListener('drop', function(e) {
+    e.preventDefault(); this.classList.remove('drag-over');
+    var fieldType = e.dataTransfer.getData('fieldType');
+    if (fieldType) {
+      document.getElementById('canvasPlaceholder').style.display = 'none';
+      addFieldToCanvas(fieldType);
+    }
+  });
+}
+
+function addFieldToCanvas(fieldType, existingConfig) {
+  fieldCounter++;
+  var fieldId = 'field_' + fieldCounter;
+  var dc = fieldTypeDefaults[fieldType];
+
+  var config = existingConfig || {
+    id: fieldId, type: fieldType, label: dc.label,
+    name: fieldType + '_' + fieldCounter,
+    required: false, placeholder: '', help: '', options: [], validation: ''
+  };
+
+  fieldList.push(config);
+  var el = createCanvasField(config);
+  document.getElementById('fieldList').appendChild(el);
+  selectField(fieldId);
+  updatePreview();
+}
+
+function createCanvasField(config) {
+  var div = document.createElement('div');
+  div.className = 'canvas-field'; div.dataset.fieldId = config.id;
+  div.onclick = function() { selectField(config.id); };
+
+  var dc = fieldTypeDefaults[config.type];
+  div.innerHTML =
+    '<div class="d-flex justify-content-between align-items-center">' +
+    '<div><i class="' + dc.icon + '"></i> <strong>' + escHtml(config.label) + '</strong> <small class="text-muted">(' + config.name + ')</small></div>' +
+    '<div class="field-actions">' +
+    '<button class="btn btn-sm btn-outline-primary" onclick="moveField(event,\'' + config.id + '\',-1)"><i class="bi bi-arrow-up"></i></button>' +
+    '<button class="btn btn-sm btn-outline-primary" onclick="moveField(event,\'' + config.id + '\',1)"><i class="bi bi-arrow-down"></i></button>' +
+    '<button class="btn btn-sm btn-outline-danger" onclick="removeField(event,\'' + config.id + '\')"><i class="bi bi-trash"></i></button>' +
+    '</div></div>' +
+    (config.required ? '<span class="badge bg-danger">必填</span>' : '');
+  return div;
+}
+
+function selectField(fieldId) {
+  document.querySelectorAll('.canvas-field').forEach(function(el) { el.classList.remove('selected'); });
+  var el = document.querySelector('[data-field-id="' + fieldId + '"]');
+  if (el) el.classList.add('selected');
+  selectedFieldId = fieldId;
+  showPropertyPanel(fieldId);
+}
+
+function showPropertyPanel(fieldId) {
+  var config = fieldList.find(function(f) { return f.id === fieldId; });
+  if (!config) { document.getElementById('propertyPanel').innerHTML = '<p class="text-muted">请选择一个字段进行配置</p>'; return; }
+
+  var html = '<form onsubmit="return false;">' +
+    '<div class="mb-2"><label class="form-label">标签文字</label><input type="text" class="form-control form-control-sm" value="' + escHtml(config.label) + '" onchange="updateProp(\'' + fieldId + '\',\'label\',this.value)"></div>' +
+    '<div class="mb-2"><label class="form-label">字段名</label><input type="text" class="form-control form-control-sm" value="' + config.name + '" onchange="updateProp(\'' + fieldId + '\',\'name\',this.value)"><small class="text-muted">数据库字段名</small></div>' +
+    '<div class="mb-2"><label class="form-label">占位符</label><input type="text" class="form-control form-control-sm" value="' + escHtml(config.placeholder||'') + '" onchange="updateProp(\'' + fieldId + '\',\'placeholder\',this.value)"></div>' +
+    '<div class="mb-2"><label class="form-label">帮助文本</label><input type="text" class="form-control form-control-sm" value="' + escHtml(config.help||'') + '" onchange="updateProp(\'' + fieldId + '\',\'help\',this.value)"></div>' +
+    '<div class="mb-2"><div class="form-check"><input class="form-check-input" type="checkbox" ' + (config.required?'checked':'') + ' onchange="updateProp(\'' + fieldId + '\',\'required\',this.checked)"><label class="form-check-label">必填</label></div></div>';
+
+  if (fieldTypeDefaults[config.type].allowOptions) {
+    html += '<div class="mb-2"><label class="form-label">选项列表</label><div id="optionsList">';
+    (config.options||[]).forEach(function(opt,idx) {
+      html += '<div class="input-group input-group-sm mb-1"><input type="text" class="form-control" placeholder="标签" value="' + escHtml(opt.label||'') + '" onchange="updateOption(\'' + fieldId + '\',' + idx + ',\'label\',this.value)"><input type="text" class="form-control" placeholder="值" value="' + escHtml(opt.value||'') + '" onchange="updateOption(\'' + fieldId + '\',' + idx + ',\'value\',this.value)"><button class="btn btn-outline-danger" type="button" onclick="removeOption(\'' + fieldId + '\',' + idx + ')"><i class="bi bi-trash"></i></button></div>';
+    });
+    html += '</div><button class="btn btn-sm btn-outline-primary mt-1" onclick="addOption(\'' + fieldId + '\')"><i class="bi bi-plus"></i> 添加选项</button></div>';
+  }
+
+  html += '</form>';
+  document.getElementById('propertyPanel').innerHTML = html;
+}
+
+function updateProp(fieldId, prop, value) {
+  var config = fieldList.find(function(f) { return f.id === fieldId; });
+  if (!config) return;
+  config[prop] = value;
+  rerenderCanvasField(fieldId);
+  updatePreview();
+}
+
+function addOption(fieldId) {
+  var config = fieldList.find(function(f) { return f.id === fieldId; });
+  if (!config) return;
+  if (!config.options) config.options = [];
+  config.options.push({ label:'选项', value:'' });
+  showPropertyPanel(fieldId);
+}
+function updateOption(fieldId, idx, prop, value) {
+  var config = fieldList.find(function(f) { return f.id === fieldId; });
+  if (config && config.options && config.options[idx]) config.options[idx][prop] = value;
+}
+function removeOption(fieldId, idx) {
+  var config = fieldList.find(function(f) { return f.id === fieldId; });
+  if (config && config.options) { config.options.splice(idx,1); showPropertyPanel(fieldId); }
+}
+
+function moveField(e, fieldId, dir) { e.stopPropagation();
+  var idx = fieldList.findIndex(function(f) { return f.id === fieldId; });
+  if (idx < 0) return;
+  var newIdx = idx + dir;
+  if (newIdx < 0 || newIdx >= fieldList.length) return;
+  var tmp = fieldList[idx]; fieldList[idx] = fieldList[newIdx]; fieldList[newIdx] = tmp;
+  rerenderCanvas();
+}
+
+function removeField(e, fieldId) { e.stopPropagation();
+  if (!confirm('确定要删除这个字段吗？')) return;
+  fieldList = fieldList.filter(function(f) { return f.id !== fieldId; });
+  document.querySelector('[data-field-id="' + fieldId + '"]').remove();
+  document.getElementById('propertyPanel').innerHTML = '<p class="text-muted">请选择一个字段进行配置</p>';
+  updatePreview();
+  if (fieldList.length === 0) document.getElementById('canvasPlaceholder').style.display = 'block';
+}
+
+function rerenderCanvasField(fieldId) {
+  var config = fieldList.find(function(f) { return f.id === fieldId; });
+  if (!config) return;
+  var oldEl = document.querySelector('[data-field-id="' + fieldId + '"]');
+  if (oldEl) { var newEl = createCanvasField(config); oldEl.parentNode.replaceChild(newEl, oldEl); }
+}
+
+function rerenderCanvas() {
+  var fl = document.getElementById('fieldList'); fl.innerHTML = '';
+  fieldList.forEach(function(c) { fl.appendChild(createCanvasField(c)); });
+  updatePreview();
+}
+
+function updatePreview() {
+  var panel = document.getElementById('previewPanel');
+  if (fieldList.length === 0) { panel.innerHTML = '<p class="text-muted">预览将在这里显示</p>'; return; }
+  var html = '';
+  fieldList.forEach(function(config) {
+    html += '<div class="preview-field"><label class="form-label">' + config.label + (config.required?' <span class="text-danger">*</span>':'') + '</label>';
+    switch(config.type) {
+      case 'text': html += '<input type="text" class="form-control form-control-sm" placeholder="' + escHtml(config.placeholder||'') + '">'; break;
+      case 'textarea': html += '<textarea class="form-control form-control-sm" rows="2" placeholder="' + escHtml(config.placeholder||'') + '"></textarea>'; break;
+      case 'number': html += '<input type="number" class="form-control form-control-sm" placeholder="' + escHtml(config.placeholder||'') + '">'; break;
+      case 'date': html += '<input type="date" class="form-control form-control-sm">'; break;
+      case 'datetime': html += '<input type="datetime-local" class="form-control form-control-sm">'; break;
+      case 'radio': (config.options||[]).forEach(function(o) { html += '<div class="form-check"><input class="form-check-input" type="radio" name="' + config.name + '"><label class="form-check-label small">' + o.label + '</label></div>'; }); break;
+      case 'checkbox': (config.options||[]).forEach(function(o) { html += '<div class="form-check"><input class="form-check-input" type="checkbox"><label class="form-check-label small">' + o.label + '</label></div>'; }); break;
+      case 'select': html += '<select class="form-select form-select-sm"><option value="">请选择</option>'; (config.options||[]).forEach(function(o) { html += '<option value="' + escHtml(o.value||'') + '">' + o.label + '</option>'; }); html += '</select>'; break;
+      case 'image': html += '<input type="file" class="form-control form-control-sm" accept="image/*">'; break;
+      case 'images': html += '<input type="file" class="form-control form-control-sm" accept="image/*" multiple>'; break;
+      case 'file': html += '<input type="file" class="form-control form-control-sm">'; break;
+      case 'editor': html += '<div class="border rounded p-2 text-muted" style="min-height:60px;background:var(--color-bg-hover);">富文本编辑器</div>'; break;
+      case 'switch': html += '<div class="form-check form-switch"><input class="form-check-input" type="checkbox"><label class="form-check-label small">开启</label></div>'; break;
+      case 'color': html += '<input type="color" class="form-control form-control-color" value="#000000">'; break;
+      case 'relation': html += '<select class="form-select form-select-sm"><option>关联内容选择器</option></select>'; break;
+    }
+    if (config.help) html += '<small class="text-muted d-block">' + config.help + '</small>';
+    html += '</div>';
+  });
+  panel.innerHTML = html;
+}
+
+function setLayout(layout, btn) {
+  formLayout = layout;
+  document.querySelectorAll('[data-layout]').forEach(function(b) { b.classList.remove('active'); });
+  btn.classList.add('active');
+}
+
+function saveModel() {
+  var name = document.getElementById('modelName').value.trim();
+  var slug = document.getElementById('modelSlug').value.trim();
+  if (!name) { alert('请填写模型名称'); return; }
+  if (!slug) { alert('请填写模型标识'); return; }
+  if (!/^[a-z][a-z0-9_]*$/.test(slug)) { alert('模型标识只能包含小写字母、数字和下划线，且以字母开头'); return; }
+  if (fieldList.length === 0) { alert('请至少添加一个字段'); return; }
+  var names = fieldList.map(function(f) { return f.name; });
+  if (new Set(names).size !== names.length) { alert('字段名存在重复'); return; }
+
+  var data = { name: name, slug: slug, fields: fieldList, form_layout: formLayout };
+  // 编辑模式: 同时支持查询参数和路径参数
+  var urlParams = new URLSearchParams(window.location.search);
+  var id = urlParams.get('id');
+  if (!id) {
+    var pathParts = window.location.pathname.match(/\/cms-model\/builder\/(\d+)/);
+    if (pathParts) id = pathParts[1];
+  }
+  if (id) data.id = parseInt(id);
+
+  fetch('/admin/cms-model/save', {
+    method: 'POST',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(data)
+  }).then(function(r) { return r.json(); })
+  .then(function(res) {
+    if (res.code === 200) { alert('保存成功！'); window.location.href = '/admin/cms-model/index'; }
+    else { alert(res.msg || '保存失败'); }
+  }).catch(function() { alert('保存失败，请重试'); });
+}
+
+function previewModel() { alert('预览功能：请查看右侧预览面板'); }
+function exportModel() {
+  var data = { name: document.getElementById('modelName').value, slug: document.getElementById('modelSlug').value, fields: fieldList };
+  var blob = new Blob([JSON.stringify(data,null,2)], { type:'application/json' });
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = (data.slug || 'model') + '.json'; a.click(); URL.revokeObjectURL(a.href);
+}
+
+function loadModelForEdit() {
+  var urlParams = new URLSearchParams(window.location.search);
+  var id = urlParams.get('id');
+  // 如果查询参数没有 id，尝试从路径中提取（支持 /cms-model/builder/1001 格式）
+  if (!id) {
+    var pathParts = window.location.pathname.match(/\/cms-model\/builder\/(\d+)/);
+    if (pathParts) id = pathParts[1];
+  }
+  if (!id) return;
+  fetch('/admin/cms-model/read/' + id)
+    .then(function(r) { return r.json(); })
+    .then(function(res) {
+      if (res.code !== 200) return;
+      var m = res.data;
+      document.getElementById('modelName').value = m.name;
+      document.getElementById('modelSlug').value = m.slug;
+      var fields = m.fields;
+      if (typeof fields === 'string') fields = JSON.parse(fields);
+      if (Array.isArray(fields)) fields.forEach(function(f) { addFieldToCanvas(f.type, f); });
+    });
+}
+
+function escHtml(s) { if (!s) return ''; return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+</script>
+{/block}

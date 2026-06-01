@@ -1,0 +1,464 @@
+{extend name="iframe_layout" /}
+
+{block name="title"}CMS栏目管理{/block}
+
+{block name="content"}
+<div class="ant-card">
+    <div class="ant-card-body" style="padding:0;">
+        <div class="cl-toolbar">
+            <div class="cl-toolbar-left">
+                <button class="btn btn-primary btn-sm" onclick="openAddModal()">
+                    <i class="bi bi-plus-lg"></i> 添加栏目
+                </button>
+                <span style="font-size:13px;color:var(--color-text-secondary);margin-left:8px;">
+                    栏目总数 <strong id="totalCount" style="color:var(--color-primary);">0</strong>
+                    &nbsp;|&nbsp; 已启用 <strong id="activeCount" style="color:var(--color-success);">0</strong>
+                </span>
+            </div>
+            <div class="cl-toolbar-right">
+                <button class="btn btn-default btn-sm" onclick="toggleExpand()">
+                    <i class="bi bi-arrows-expand"></i> 展开全部
+                </button>
+            </div>
+        </div>
+        <table class="table table-hover cl-table" style="margin:0;">
+            <thead>
+                <tr>
+                    <th style="width:60px;">排序</th>
+                    <th style="width:60px;">ID</th>
+                    <th>栏目名称</th>
+                    <th style="width:80px;">类型</th>
+                    <th style="width:90px;">绑定模型</th>
+                    <th style="width:80px;">状态</th>
+                    <th style="width:220px;">操作</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                <tr><td colspan="7" style="text-align:center;padding:40px;" class="text-muted">加载中...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 添加/编辑栏目弹窗 -->
+<div class="modal fade" id="channelModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">添加栏目</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="channelForm">
+                    <input type="hidden" id="channelId">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">栏目名称 <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="chName" required placeholder="请输入栏目名称">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">URL别名 <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="chSlug" required placeholder="例如：news">
+                            <div class="form-text">仅限字母、数字、下划线、短横线。前台访问 /{slug}</div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label">父级栏目</label>
+                            <select class="form-select" id="parentId">
+                                <option value="0">顶级栏目</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label">类型</label>
+                            <select class="form-select" id="chType" onchange="onChannelTypeChange()">
+                                <option value="article">文章列表</option>
+                                <option value="page">单页</option>
+                                <option value="link">外部链接</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label">绑定模型</label>
+                            <select class="form-select" id="chModelId">
+                                <option value="0">默认（无模型）</option>
+                            </select>
+                            <div class="form-text" style="font-size:11px;">选择内容模型，定义该栏目的扩展字段</div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label">每页数量</label>
+                            <input type="number" class="form-control" id="chPageSize" value="12" min="1" max="100">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">排序</label>
+                            <input type="number" class="form-control" id="chSort" value="0" min="0">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">状态</label>
+                            <select class="form-select" id="chStatus">
+                                <option value="1">启用</option>
+                                <option value="0">禁用</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">隐藏栏目</label>
+                            <select class="form-select" id="chHidden">
+                                <option value="0">显示</option>
+                                <option value="1">隐藏</option>
+                            </select>
+                        </div>
+                    </div>
+                    <hr>
+                    <h6 class="mb-3">SEO 设置</h6>
+                    <div class="mb-3">
+                        <label class="form-label">SEO标题</label>
+                        <input type="text" class="form-control" id="chSeoTitle" placeholder="留空则使用栏目名称">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">SEO关键词</label>
+                        <input type="text" class="form-control" id="chSeoKeywords" placeholder="多个关键词用逗号分隔">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">SEO描述</label>
+                        <textarea class="form-control" id="chSeoDesc" rows="2" placeholder="栏目页面的SEO描述"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="saveChannel()">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+var allChannels = [];
+var expandedIds = {};
+var isAllExpanded = false;
+var allModels = [];
+
+function loadChannels() {
+    adminFetch('/admin/cms-channel/tree')
+    .then(function(result) {
+        if (result.code === 200) {
+            var tree = result.data || [];
+            allChannels = [];
+            flattenChannels(tree);
+            allChannels.sort(function(a, b) { return (a.sort || 0) - (b.sort || 0); });
+            renderTree(tree);
+            updateStats();
+        } else {
+            showToast(result.message || '加载失败', 'danger');
+        }
+    })
+    .catch(function(e) { showToast('网络错误: ' + e.message, 'danger'); });
+}
+
+function flattenChannels(tree, level) {
+    level = level || 0;
+    for (var i = 0; i < tree.length; i++) {
+        var item = tree[i];
+        item._level = level;
+        allChannels.push(item);
+        if (item.children && item.children.length) {
+            flattenChannels(item.children, level + 1);
+        }
+    }
+}
+
+function renderTree(tree) {
+    var tbody = document.getElementById('tableBody');
+    if (!tree || tree.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:40px;" class="text-muted">暂无栏目数据</td></tr>';
+        return;
+    }
+    var html = '';
+    for (var i = 0; i < tree.length; i++) {
+        html += renderTreeItem(tree[i]);
+    }
+    tbody.innerHTML = html;
+}
+
+function renderTreeItem(item) {
+    var id = item.id;
+    var hasChildren = item.children && item.children.length > 0;
+    var expanded = expandedIds[id] || isAllExpanded;
+    var typeMap = { article: '文章列表', page: '单页', link: '外部链接' };
+    var typeLabel = typeMap[item.type] || item.type || '文章列表';
+    var typeBadge = '<span class="ant-tag ant-tag-blue">' + typeLabel + '</span>';
+    var statusToggle = '<div class="form-check form-switch" style="padding:0;min-height:auto;margin:0;display:inline-block;">' +
+        '<input class="form-check-input" type="checkbox" role="switch" style="margin:0;cursor:pointer;" ' + (item.status === 1 ? 'checked' : '') + 
+        ' onchange="toggleChannelStatus(' + id + ', this.checked ? 1 : 0)">' +
+        '</div>';
+    var hiddenBadge = item.is_hidden == 1 ? ' <span class="ant-tag ant-tag-warning" style="font-size:10px;">隐藏</span>' : '';
+
+    var indent = item._level || 0;
+    var paddingLeft = indent * 24;
+    var folderIcon = '';
+    if (hasChildren) {
+        var iconName = expanded ? 'bi-dash-square' : 'bi-plus-square';
+        folderIcon = '<span style="cursor:pointer;display:inline-block;width:20px;" onclick="toggleNode(' + id + ')"><i class="bi ' + iconName + '"></i></span>';
+        folderIcon += '<i class="bi bi-folder-open" style="color:var(--c-warning);margin-right:4px;"></i>';
+    } else {
+        folderIcon = '<span style="display:inline-block;width:20px;"></span><i class="bi bi-file-earmark text-muted" style="margin-right:4px;"></i>';
+    }
+    var boldStyle = indent === 0 ? 'font-weight:600;' : '';
+    var slugInfo = item.slug ? ' <code style="font-size:11px;">/' + item.slug + '</code>' : '';
+
+    var modelName = '—';
+    if (item.model_id && item.model_id > 0) {
+        for (var k = 0; k < allModels.length; k++) {
+            if (allModels[k].id === item.model_id) {
+                modelName = allModels[k].name;
+                break;
+            }
+        }
+    }
+
+    var html = '<tr>'
+        + '<td>' + (item.sort || 0) + '</td>'
+        + '<td>' + id + '</td>'
+        + '<td style="padding-left:' + (paddingLeft + 8) + 'px;">' + folderIcon + '<span style="' + boldStyle + '">' + item.name + '</span>' + slugInfo + hiddenBadge + '</td>'
+        + '<td>' + typeBadge + '</td>'
+        + '<td><span style="font-size:12px;color:var(--color-text-secondary);">' + modelName + '</span></td>'
+        + '<td style="text-align:center;">' + statusToggle + '</td>'
+        + '<td><div class="action-group">'
+        + '<button class="btn btn-sm btn-outline-primary" onclick="openEditModal(' + id + ')">编辑</button> '
+        + '<button class="btn btn-sm btn-outline-success" onclick="openAddChildModal(' + id + ')">子栏目</button> '
+        + '<button class="btn btn-sm btn-outline-danger" onclick="deleteChannel(' + id + ', \'' + (item.name || '').replace(/'/g, "\\'") + '\')">删除</button>'
+        + '</div></td>'
+        + '</tr>';
+
+    if (hasChildren && expanded) {
+        for (var i = 0; i < item.children.length; i++) {
+            html += renderTreeItem(item.children[i]);
+        }
+    }
+    return html;
+}
+
+// 切换栏目状态
+function toggleChannelStatus(id, status) {
+    adminFetch('/admin/cms-channel/' + id, {
+        method: 'PUT',
+        body: JSON.stringify({ status: status })
+    })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast((status ? '启用' : '停用') + '成功', 'success');
+        } else {
+            showToast(result.msg || '操作失败', 'danger');
+            loadChannels();
+        }
+    })
+    .catch(function() {
+        showToast('网络错误', 'danger');
+        loadChannels();
+    });
+}
+
+function toggleNode(id) {
+    if (expandedIds[id]) {
+        delete expandedIds[id];
+    } else {
+        expandedIds[id] = true;
+    }
+    allChannels = [];
+    loadChannels();
+}
+
+function toggleExpand() {
+    isAllExpanded = !isAllExpanded;
+    var btn = event.currentTarget;
+    if (isAllExpanded) {
+        btn.innerHTML = '<i class="bi bi-arrows-collapse"></i> 收起全部';
+    } else {
+        btn.innerHTML = '<i class="bi bi-arrows-expand"></i> 展开全部';
+        expandedIds = {};
+    }
+    allChannels = [];
+    loadChannels();
+}
+
+function updateStats() {
+    document.getElementById('totalCount').textContent = allChannels.length;
+    var active = 0;
+    for (var i = 0; i < allChannels.length; i++) {
+        if (allChannels[i].status === 1) active++;
+    }
+    document.getElementById('activeCount').textContent = active;
+}
+
+function buildParentOptions(excludeId) {
+    var html = '<option value="0">顶级栏目</option>';
+    for (var i = 0; i < allChannels.length; i++) {
+        var item = allChannels[i];
+        if (item.id === excludeId) continue;
+        var prefix = '';
+        for (var j = 0; j < (item._level || 0); j++) prefix += '--';
+        html += '<option value="' + item.id + '">' + prefix + (prefix ? ' ' : '') + item.name + '</option>';
+    }
+    return html;
+}
+
+function openAddModal(parentId) {
+    document.getElementById('channelForm').reset();
+    document.getElementById('channelId').value = '';
+    document.getElementById('modalTitle').textContent = '添加栏目';
+    document.getElementById('parentId').innerHTML = buildParentOptions(0);
+    document.getElementById('chSort').value = 0;
+    document.getElementById('chPageSize').value = 12;
+    document.getElementById('chStatus').value = 1;
+    document.getElementById('chHidden').value = 0;
+    document.getElementById('chType').value = 'article';
+    document.getElementById('chModelId').value = 0;
+    if (parentId) document.getElementById('parentId').value = parentId;
+    buildModelOptions();
+
+    var modalEl = document.getElementById('channelModal');
+    var modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+    modal.show();
+}
+
+function openAddChildModal(parentId) {
+    openAddModal(parentId);
+}
+
+function openEditModal(id) {
+    adminFetch('/admin/cms-channel/' + id)
+    .then(function(result) {
+        if (result.code !== 200) { showToast(result.message || '加载失败', 'danger'); return; }
+        var data = result.data;
+        if (!data) { showToast('数据为空', 'danger'); return; }
+
+        document.getElementById('channelId').value = data.id;
+        document.getElementById('modalTitle').textContent = '编辑栏目';
+        document.getElementById('parentId').innerHTML = buildParentOptions(data.id);
+        document.getElementById('parentId').value = data.parent_id || 0;
+        document.getElementById('chName').value = data.name || '';
+        document.getElementById('chSlug').value = data.slug || '';
+        document.getElementById('chType').value = data.type || 'article';
+        document.getElementById('chPageSize').value = data.page_size || 12;
+        document.getElementById('chSort').value = data.sort || 0;
+        document.getElementById('chStatus').value = data.status != null ? data.status : 1;
+        document.getElementById('chHidden').value = data.is_hidden || 0;
+        document.getElementById('chSeoTitle').value = data.seo_title || '';
+        document.getElementById('chSeoKeywords').value = data.seo_keywords || '';
+        document.getElementById('chSeoDesc').value = data.seo_description || '';
+        document.getElementById('chModelId').value = data.model_id || 0;
+
+        buildModelOptions();
+
+        var modalEl = document.getElementById('channelModal');
+        var modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+        modal.show();
+    })
+    .catch(function(e) { showToast('网络错误', 'danger'); });
+}
+
+function saveChannel() {
+    var id = document.getElementById('channelId').value;
+    var name = document.getElementById('chName').value.trim();
+    var slug = document.getElementById('chSlug').value.trim();
+    var parentId = parseInt(document.getElementById('parentId').value) || 0;
+    var type = document.getElementById('chType').value;
+    var pageSize = parseInt(document.getElementById('chPageSize').value) || 12;
+    var sort = parseInt(document.getElementById('chSort').value) || 0;
+    var status = parseInt(document.getElementById('chStatus').value);
+    var isHidden = parseInt(document.getElementById('chHidden').value) || 0;
+    var seoTitle = document.getElementById('chSeoTitle').value.trim();
+    var seoKeywords = document.getElementById('chSeoKeywords').value.trim();
+    var seoDesc = document.getElementById('chSeoDesc').value.trim();
+
+    if (!name) { showToast('请输入栏目名称', 'danger'); return; }
+    if (!slug) { showToast('请输入URL别名', 'danger'); return; }
+
+    var modelId = parseInt(document.getElementById('chModelId').value) || 0;
+
+    var data = {
+        name: name, slug: slug, parent_id: parentId, type: type,
+        model_id: modelId,
+        page_size: pageSize, sort: sort, status: status, is_hidden: isHidden,
+        seo_title: seoTitle, seo_keywords: seoKeywords, seo_description: seoDesc
+    };
+
+    var url = id ? '/admin/cms-channel/' + id : '/admin/cms-channel';
+    var method = id ? 'PUT' : 'POST';
+
+    adminFetch(url, { method: method, body: JSON.stringify(data) })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast(id ? '更新成功' : '创建成功', 'success');
+            var modalEl = document.getElementById('channelModal');
+            var modalInstance = bootstrap.Modal.getInstance(modalEl);
+            if (modalInstance) modalInstance.hide();
+            allChannels = [];
+            loadChannels();
+        } else {
+            showToast(result.message || '保存失败', 'danger');
+        }
+    })
+    .catch(function(e) { showToast('网络错误', 'danger'); });
+}
+
+function deleteChannel(id, name) {
+    if (!confirm('确定要删除栏目 "' + name + '" 吗？')) return;
+
+    adminFetch('/admin/cms-channel/' + id, { method: 'DELETE' })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast('删除成功', 'success');
+            allChannels = [];
+            loadChannels();
+        } else {
+            showToast(result.message || '删除失败', 'danger');
+        }
+    })
+    .catch(function() { showToast('网络错误', 'danger'); });
+}
+
+/* ========== 模型选择器 ========== */
+function loadModels(callback) {
+    adminFetch('/admin/cms-model/list?limit=100')
+    .then(function(result) {
+        if (result.code === 200) {
+            allModels = (result.data.list || result.data.data || []);
+        }
+        if (callback) callback();
+    })
+    .catch(function() {
+        if (callback) callback();
+    });
+}
+
+function buildModelOptions(selectedModelId) {
+    var select = document.getElementById('chModelId');
+    var currentVal = selectedModelId != null ? selectedModelId : parseInt(select.value) || 0;
+    var html = '<option value="0">默认（无模型）</option>';
+    for (var i = 0; i < allModels.length; i++) {
+        var m = allModels[i];
+        if (m.status != 1) continue;
+        var selected = (m.id === currentVal) ? ' selected' : '';
+        var sysTag = m.is_system ? ' [系统]' : '';
+        html += '<option value="' + m.id + '"' + selected + '>' + m.name + sysTag + '</option>';
+    }
+    select.innerHTML = html;
+}
+
+function onChannelTypeChange() {
+    // 类型切换时可刷新可选模型（单页类型通常不需要复杂模型）
+    // 目前保持所有模型可选
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadModels(function() {
+        buildModelOptions();
+        loadChannels();
+    });
+});
+</script>
+{/block}

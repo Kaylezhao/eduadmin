@@ -1,0 +1,253 @@
+{extend name="iframe_layout" /}
+
+{block name="title"}评论/留言管理{/block}
+
+{block name="content"}
+<!-- 筛选栏 -->
+<div class="filter-bar">
+    <div class="filter-item">
+        <span class="filter-label">类型</span>
+        <select class="form-select form-select-sm" id="searchType" style="width:110px;">
+            <option value="" data-i18n="comment.all_types">全部类型</option>
+            <option value="1" data-i18n="comment.type_comment">评论</option>
+            <option value="2" data-i18n="comment.type_message">留言</option>
+        </select>
+    </div>
+    <div class="filter-item">
+        <span class="filter-label">状态</span>
+        <select class="form-select form-select-sm" id="searchStatus" style="width:110px;">
+            <option value="" data-i18n="comment.all_status">全部状态</option>
+            <option value="0" data-i18n="comment.status_pending">待审核</option>
+            <option value="1" data-i18n="comment.status_approved">已通过</option>
+        </select>
+    </div>
+    <div class="filter-item">
+        <span class="filter-label">关键词</span>
+        <input type="text" class="form-control form-control-sm" placeholder="搜索内容..." id="searchKeyword" style="min-width:160px;" data-i18n-placeholder="comment.search_placeholder">
+    </div>
+    <div class="filter-actions">
+        <button class="btn btn-primary btn-sm" onclick="loadData()"><i class="bi bi-search"></i> <span data-i18n="common.search">查询</span></button>
+        <button class="btn btn-default btn-sm" onclick="resetSearch()"><i class="bi bi-arrow-clockwise"></i> <span data-i18n="common.reset">重置</span></button>
+    </div>
+</div>
+
+<!-- 评论列表 -->
+<div class="ant-card">
+    <div class="ant-card-body" style="padding:0;">
+        <div class="cl-toolbar">
+            <div class="cl-toolbar-left">
+                <span style="font-size:13px;color:var(--color-text-secondary);">
+                    <span data-i18n="comment.total_count">评论总数</span> <strong id="totalCount" style="color:var(--color-primary);">0</strong>
+                    &nbsp;|&nbsp; <span data-i18n="comment.pending_review">待审核</span> <strong id="pendingCount" style="color:var(--color-warning);">0</strong>
+                    &nbsp;|&nbsp; <span data-i18n="comment.approved">已通过</span> <strong id="approvedCount" style="color:var(--color-success);">0</strong>
+                </span>
+            </div>
+        </div>
+        <table class="table table-hover cl-table" style="margin:0;">
+            <thead>
+                <tr>
+                    <th style="width:60px;">ID</th>
+                    <th data-i18n="common.content">内容</th>
+                    <th style="width:80px;" data-i18n="comment.nickname">昵称</th>
+                    <th style="width:80px;" data-i18n="comment.type">类型</th>
+                    <th style="width:80px;" data-i18n="common.status">状态</th>
+                    <th style="width:150px;" data-i18n="comment.publish_time">发布时间</th>
+                    <th style="width:200px;" data-i18n="common.operation">操作</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                <tr><td colspan="7" style="text-align:center;padding:40px;" class="text-muted" data-i18n="common.loading">加载中...</td></tr>
+            </tbody>
+        </table>
+        <div class="cl-pagination" id="pagination"></div>
+    </div>
+</div>
+
+<!-- 回复弹窗 -->
+<div class="modal fade" id="replyModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" data-i18n="comment.reply_comment">回复评论</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label" data-i18n="comment.original_comment">原评论</label>
+                    <div class="p-2 rounded" id="originalComment" style="font-size:14px; background:var(--c-bg-muted);"></div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" data-i18n="comment.reply_content">回复内容 <span class="text-danger">*</span></label>
+                    <textarea class="form-control" id="replyContent" rows="4" placeholder="请输入回复内容" data-i18n-placeholder="comment.reply_placeholder"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common.cancel">取消</button>
+                <button type="button" class="btn btn-primary" onclick="submitReply()" data-i18n="comment.submit_reply">提交回复</button>
+            </div>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+var currentPage = 1;
+var pageSize = 15;
+var currentCommentId = 0;
+
+// getToken / getMsg 已由 common.js 提供
+
+function loadData() {
+    var keyword = document.getElementById('searchKeyword').value;
+    var type = document.getElementById('searchType').value;
+    var status = document.getElementById('searchStatus').value;
+    var url = '/admin/comment/list?page=' + currentPage + '&limit=' + pageSize;
+    if (type) url += '&type=' + type;
+    if (status !== '') url += '&status=' + status;
+    if (keyword) url += '&keyword=' + encodeURIComponent(keyword);
+
+    adminFetch(url)
+    .then(function(r) { return r; })
+    .then(function(result) {
+        if (result.code === 200) {
+            renderTable(result.data.list || []);
+            renderPagination(result.data.total || 0);
+            updateStats(result.data.total || 0, result.data.list || []);
+        } else { showToast(result.msg || '加载失败', 'danger'); }
+    })
+    .catch(function(e) { showToast('网络错误', 'danger'); });
+}
+
+function renderTable(list) {
+    var tbody = document.getElementById('tableBody');
+    if (!list.length) { tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:40px;" class="text-muted">暂无数据</td></tr>'; return; }
+    var html = '';
+    for (var i = 0; i < list.length; i++) {
+        var item = list[i];
+        var typeBadge = item.type == 1 ? '<span class="badge bg-primary">评论</span>' : '<span class="badge bg-success">留言</span>';
+        var statusBadge = item.status === 1
+            ? '<span class="badge bg-success">已通过</span>'
+            : '<span class="badge bg-warning text-dark">待审核</span>';
+        var createTime = item.create_time || '-';
+        if (createTime.length > 16) createTime = createTime.substring(0, 16);
+        var content = (item.content || '').length > 40 ? (item.content.substring(0, 40) + '...') : item.content;
+
+        var actions = '';
+        if (item.status !== 1) {
+            actions += '<button class="btn btn-sm btn-outline-success" onclick="changeStatus(' + item.id + ', 1)">通过</button> ';
+        }
+        actions += '<button class="btn btn-sm btn-outline-primary" onclick="openReplyModal(' + item.id + ', \'' + (item.content || '').replace(/'/g, "\\'").replace(/\n/g, ' ') + '\')">回复</button> ';
+        actions += '<button class="btn btn-sm btn-outline-danger" onclick="deleteComment(' + item.id + ')">删除</button>';
+
+        html += '<tr>'
+            + '<td>' + item.id + '</td>'
+            + '<td title="' + (item.content || '').replace(/"/g, '&quot;') + '">' + content + '</td>'
+            + '<td>' + (item.nickname || '-') + '</td>'
+            + '<td>' + typeBadge + '</td>'
+            + '<td>' + statusBadge + '</td>'
+            + '<td>' + createTime + '</td>'
+            + '<td>' + actions + '</td></tr>';
+    }
+    tbody.innerHTML = html;
+}
+
+function renderPagination(total) {
+    var totalPages = Math.ceil(total / pageSize);
+    var container = document.getElementById('pagination');
+    var html = '<span class="cl-pagination-total">共 <strong>' + total + '</strong> 条</span>';
+    html += '<div class="cl-pagination-right">';
+    html += '<nav><ul class="pagination pagination-sm" style="margin:0;">';
+    html += '<li class="page-item ' + (currentPage <= 1 ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + (currentPage - 1) + ')"><i class="bi bi-chevron-left"></i></a></li>';
+    for (var i = 1; i <= totalPages; i++) {
+        if (i === 1 || i === totalPages || (i >= currentPage - 2 && i <= currentPage + 2)) {
+            html += '<li class="page-item ' + (i === currentPage ? 'active' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + i + ')">' + i + '</a></li>';
+        } else if (i === currentPage - 3 || i === currentPage + 3) {
+            html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+        }
+    }
+    html += '<li class="page-item ' + (currentPage >= totalPages ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + (currentPage + 1) + ')"><i class="bi bi-chevron-right"></i></a></li>';
+    html += '</ul></nav>';
+    html += '<select class="cl-page-size" onchange="changePageSize(this.value)">';
+    html += '<option value="15"' + (pageSize === 15 ? ' selected' : '') + '>15 / 页</option>';
+    html += '<option value="30"' + (pageSize === 30 ? ' selected' : '') + '>30 / 页</option>';
+    html += '<option value="50"' + (pageSize === 50 ? ' selected' : '') + '>50 / 页</option>';
+    html += '</select>';
+    html += '</div>';
+    container.innerHTML = html;
+}
+
+function updateStats(total, list) {
+    document.getElementById('totalCount').textContent = total;
+    var pending = 0, approved = 0;
+    for (var i = 0; i < list.length; i++) {
+        if (list[i].status === 1) approved++; else pending++;
+    }
+    document.getElementById('pendingCount').textContent = pending;
+    document.getElementById('approvedCount').textContent = approved;
+}
+
+function goPage(p) { currentPage = p; loadData(); }
+function changePageSize(size) { pageSize = parseInt(size); currentPage = 1; loadData(); }
+function resetSearch() {
+    document.getElementById('searchKeyword').value = '';
+    document.getElementById('searchType').value = '';
+    document.getElementById('searchStatus').value = '';
+    currentPage = 1; loadData();
+}
+
+function changeStatus(id, status) {
+    adminFetch('/admin/comment/' + id + '/status', {
+        method: 'POST',
+        body: JSON.stringify({ status: status })
+    })
+    .then(function(r) { return r; })
+    .then(function(result) {
+        if (result.code === 200) { showToast('操作成功', 'success'); loadData(); }
+        else { showToast(getMsg(result), 'error'); }
+    });
+}
+
+function openReplyModal(id, content) {
+    currentCommentId = id;
+    document.getElementById('originalComment').textContent = content;
+    document.getElementById('replyContent').value = '';
+    var el = document.getElementById('replyModal');
+    var m = bootstrap.Modal.getInstance(el) || new bootstrap.Modal(el);
+    m.show();
+}
+
+function submitReply() {
+    var content = document.getElementById('replyContent').value.trim();
+    if (!content) { showToast('请输入回复内容', 'danger'); return; }
+
+    adminFetch('/admin/comment/' + currentCommentId + '/reply', {
+        method: 'POST',
+        body: JSON.stringify({ content: content })
+    })
+    .then(function(r) { return r; })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast('回复成功', 'success');
+            var m = bootstrap.Modal.getInstance(document.getElementById('replyModal'));
+            if (m) m.hide();
+            loadData();
+        } else { showToast(getMsg(result), 'error'); }
+    });
+}
+
+function deleteComment(id) {
+    if (!confirm('确定要删除该评论吗？相关回复也会被删除。')) return;
+    adminFetch('/admin/comment/' + id, { method: 'DELETE' })
+    .then(function(r) { return r; })
+    .then(function(result) {
+        if (result.code === 200) { showToast('删除成功', 'success'); loadData(); }
+        else { showToast(result.msg || '删除失败', 'danger'); }
+    });
+}
+
+// showToast 已由 common.js 提供
+
+document.addEventListener('DOMContentLoaded', function() { loadData(); });
+</script>
+{/block}

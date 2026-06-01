@@ -1,0 +1,429 @@
+{extend name="iframe_layout" /}
+
+{block name="title"}<span data-i18n="department.dept_manage">部门管理</span>{/block}
+
+{block name="content"}
+<style>
+/* ── 树形组件 ── */
+.tree-toggle { cursor: pointer; color: var(--c-text-tertiary); font-size: 11px; margin-right: 4px; transition: color .15s; user-select: none; }
+.tree-toggle:hover { color: var(--c-primary); }
+.tree-guide { color: var(--c-border); font-size: 11px; margin-right: 4px; font-family: 'SF Mono','Fira Code',monospace; }
+.tree-node-name { display: inline-flex; align-items: center; gap: 6px; }
+.tree-node-icon { font-size: 15px; flex-shrink: 0; }
+.tree-node-text { font-size: 14px; font-weight: 600; }
+.tree-member-badge { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; font-size: 11.5px; color: var(--c-text-secondary); background: var(--c-bg-hover); padding: 2px 9px; border-radius: 10px; white-space: nowrap; }
+.tree-member-badge.zero { color: var(--c-text-tertiary); }
+.tree-member-badge i { font-size: 10px; }
+.tree-table-row td:first-child { padding-left: 0; }
+
+/* ── 节点内联「添加子部门」按钮 ── */
+.tree-add-child { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; border: 1px dashed var(--c-border); color: var(--c-text-tertiary); font-size: 14px; margin-left: 6px; cursor: pointer; transition: all .15s; flex-shrink: 0; text-decoration: none; }
+.tree-add-child:hover { border-color: var(--c-primary); color: var(--c-primary); background: var(--c-primary-bg); border-style: solid; }
+
+/* ── 排序数字 ── */
+.sort-badge { display: inline-block; min-width: 32px; text-align: center; font-size: 13px; font-weight: 500; color: var(--c-text); background: var(--c-bg-hover); border: 1px solid var(--c-border-light); border-radius: 4px; padding: 2px 8px; }
+
+/* ── 开关标签 ── */
+#deptStatusLabel { font-size: 13px; }
+</style>
+<!-- 筛选栏 -->
+<div class="filter-bar">
+    <div class="filter-item">
+        <span class="filter-label"><i class="bi bi-building"></i> 部门名称</span>
+        <input type="text" class="form-control form-control-sm" placeholder="请输入部门名称" id="searchName" style="min-width:180px;">
+    </div>
+    <div class="filter-item">
+        <span class="filter-label"><i class="bi bi-toggle-on"></i> 状态</span>
+        <select class="form-select form-select-sm" id="searchStatus" style="min-width:130px;">
+            <option value="">请选择状态</option>
+            <option value="1">启用</option>
+            <option value="0">停用</option>
+        </select>
+    </div>
+    <div class="filter-actions">
+        <button class="btn btn-primary btn-sm" onclick="loadData()"><i class="bi bi-search"></i> 搜索</button>
+        <button class="btn btn-default btn-sm" onclick="resetSearch()"><i class="bi bi-arrow-clockwise"></i> 重置</button>
+    </div>
+</div>
+
+<!-- 部门树 -->
+<div class="ant-card">
+    <div class="ant-card-body" style="padding:0;">
+        <div class="cl-toolbar">
+            <div class="cl-toolbar-left">
+                <button class="btn btn-primary btn-sm" onclick="openAddModal(0)" data-permission="system.department.add">
+                    <i class="bi bi-plus-lg"></i> 新建
+                </button>
+            </div>
+            <div class="cl-toolbar-right">
+                <button class="btn btn-default btn-sm" onclick="loadData()" title="刷新"><i class="bi bi-arrow-repeat"></i></button>
+            </div>
+        </div>
+        <table class="table table-hover cl-table" style="margin:0;">
+            <thead>
+                <tr>
+                    <th data-i18n="department.dept_name">部门名称</th>
+                    <th style="width:80px;" data-i18n="common.sort">排序</th>
+                    <th style="width:80px;" data-i18n="common.status">状态</th>
+                    <th style="width:170px;">创建时间</th>
+                    <th style="width:155px;" data-i18n="common.actions">操作</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                <!-- 数据由JS加载 -->
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 添加/编辑部门弹窗 -->
+<div class="modal fade" id="deptModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle" data-i18n="department.add_dept">添加部门</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" style="padding:20px 24px;">
+                <form id="deptForm">
+                    <input type="hidden" id="deptId">
+                    <!-- 基本信息区 -->
+                    <div class="form-section-title"><i class="bi bi-info-circle"></i> 基本信息</div>
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="department.parent_dept">上级部门</label>
+                        <select class="form-select" id="parentId">
+                            <option value="0" data-i18n="department.top_dept">顶级部门</option>
+                        </select>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label required"><span data-i18n="department.dept_name">部门名称</span></label>
+                            <input type="text" class="form-control" id="deptName" required data-i18n-placeholder="department.name_placeholder" placeholder="请输入部门名称">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label required"><span data-i18n="department.dept_code">部门编码</span></label>
+                            <input type="text" class="form-control" id="deptCode" required data-i18n-placeholder="department.code_placeholder" placeholder="请输入部门编码，如：dept_001">
+                            <div class="form-text" data-i18n="department.code_hint">只能包含字母、数字、下划线和破折号</div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="department.leader">负责人</label>
+                        <select class="form-select" id="leaderId">
+                            <option value="0" data-i18n="common.please_select">请选择</option>
+                        </select>
+                    </div>
+                    <!-- 其他设置区 -->
+                    <div class="form-section-title"><i class="bi bi-sliders"></i> 其他设置</div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" data-i18n="common.sort">排序</label>
+                            <input type="number" class="form-control" id="sort" value="0" data-i18n-placeholder="common.sort_placeholder" placeholder="数字越小越靠前">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" data-i18n="common.status">状态</label>
+                            <div class="form-check form-switch" style="padding-top:6px;">
+                                <input class="form-check-input" type="checkbox" role="switch" id="deptStatusSwitch" checked onchange="var v=this.checked?'1':'0';document.querySelector('input[name=status][value='+v+']').checked=true;document.getElementById('deptStatusLabel').textContent=this.checked?'启用':'禁用';">
+                                <label class="form-check-label" for="deptStatusSwitch" id="deptStatusLabel">启用</label>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- 隐藏 radio 用于表单提交 -->
+                    <input type="hidden" name="status" value="1" id="deptStatusHidden">
+                    <input type="radio" name="status" value="1" checked style="display:none;">
+                    <input type="radio" name="status" value="0" style="display:none;">
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="saveDept()">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script src="/static/admin/js/common.js"></script>
+<script>
+var treeData = [];
+var expandedIds = {}; // 记录展开状态
+
+function escHtml(str) {
+    if (!str) return '';
+    var div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+}
+
+function escAttr(str) {
+    if (!str) return '';
+    return str.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+}
+
+// 页面加载完成后初始化
+document.addEventListener('DOMContentLoaded', function() {
+    loadData();
+    loadLeaderOptions();
+    // 根据权限控制按钮显隐（表格动态渲染后调用）
+    if (typeof applyButtonPermissions === 'function') {
+        setTimeout(function() { applyButtonPermissions(); }, 200);
+    }
+});
+
+// 加载部门树数据
+function loadData() {
+    var keyword = document.getElementById('searchName').value;
+    var status = document.getElementById('searchStatus').value;
+    var params = keyword ? '?keyword=' + encodeURIComponent(keyword) : '';
+    if (status !== '') {
+        params += (params ? '&' : '?') + 'status=' + status;
+    }
+    
+    adminFetch('/admin/department/tree' + params)
+    .then(function(result) {
+        if (result.code === 200) {
+            treeData = result.data || [];
+            renderTable(treeData, 0);
+        } else {
+            showToast(result.message || '加载失败', 'error');
+        }
+    })
+    .catch(function() { showToast('网络错误', 'error'); });
+}
+
+// 渲染树形表格
+function renderTable(list, level) {
+    var tbody = document.getElementById('tableBody');
+    if (level === 0) tbody.innerHTML = '';
+    
+    if (list.length === 0 && level === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:60px 20px;"><div style="display:inline-block;width:64px;height:64px;line-height:64px;border-radius:50%;background:var(--c-bg-hover);margin-bottom:12px;"><i class="bi bi-building" style="font-size:28px;color:var(--c-text-tertiary);"></i></div><p style="color:var(--c-text-secondary);font-size:14px;margin:0 0 4px;">暂无部门数据</p><p style="color:var(--c-text-tertiary);font-size:12px;margin:0;">点击"新建"创建部门</p></td></tr>';
+        return;
+    }
+    
+    for (var i = 0; i < list.length; i++) {
+        var item = list[i];
+        var hasChildren = item.children && item.children.length > 0;
+        var isExpanded = expandedIds[item.id] !== false;
+        var indent = level * 24;
+        var isActive = item.status === 1;
+        
+        // 状态标签（可点击切换）
+        var statusTag = isActive
+            ? '<span class="ant-tag ant-tag-green" style="cursor:pointer;" onclick="toggleStatusTag(this, ' + item.id + ', \'' + escAttr(item.name) + '\')">启用</span>'
+            : '<span class="ant-tag ant-tag-orange" style="cursor:pointer;" onclick="toggleStatusTag(this, ' + item.id + ', \'' + escAttr(item.name) + '\')">停用</span>';
+        
+        // 展开/折叠图标
+        var expandIcon = '';
+        if (hasChildren) {
+            expandIcon = '<span class="tree-toggle" onclick="toggleExpand(' + item.id + ')">'
+                + (isExpanded ? '<i class="bi bi-chevron-down"></i>' : '<i class="bi bi-chevron-right"></i>')
+                + '</span>';
+        } else {
+            expandIcon = '<span style="display:inline-block;width:20px;"></span>';
+        }
+        
+        // 缩进引导线
+        var indentGuide = '';
+        if (level > 0) {
+            indentGuide = '<span class="tree-guide" style="margin-left:' + indent + 'px;">' + '\u251C\u2500' + '</span>';
+        }
+        
+        // 子节点计数
+        var childCountText = '';
+        if (hasChildren) {
+            childCountText = ' <span style="color:var(--c-text-tertiary);font-size:11px;font-weight:400;">(' + item.children.length + '个子部门)</span>';
+        }
+        
+        // 创建时间
+        var createTime = item.create_time || '';
+        if (createTime && createTime.length > 16) createTime = createTime.substring(0, 16);
+        
+        var html = '<tr class="tree-table-row">'
+            + '<td style="padding-left:' + (indent + 8) + 'px;">'
+            +   expandIcon
+            +   indentGuide
+            +   '<span class="tree-node-name">'
+            +     '<i class="bi bi-building tree-node-icon" style="color:' + (isActive ? 'var(--c-primary)' : 'var(--c-text-tertiary)') + ';"></i>'
+            +     '<span class="tree-node-text">' + escHtml(item.name) + '</span>'
+            +     '<a href="javascript:void(0)" class="tree-add-child" onclick="openAddModal(' + item.id + ')" title="添加子部门" data-permission="system.department.add"><i class="bi bi-plus"></i></a>'
+            +   '</span>'
+            +   childCountText
+            + '</td>'
+            + '<td><span class="sort-badge">' + (item.sort || 0) + '</span></td>'
+            + '<td style="text-align:center;">' + statusTag + '</td>'
+            + '<td style="font-size:12.5px;color:var(--c-text-secondary);">' + (createTime || '<span style="color:var(--c-text-tertiary);">—</span>') + '</td>'
+            + '<td>'
+            +   '<div class="action-group" style="flex-wrap:nowrap;">'
+            +     '<button class="btn btn-sm btn-outline-primary" onclick="openEditModal(' + item.id + ')" data-permission="system.department.edit"><i class="bi bi-pencil"></i> 编辑</button>'
+            +     '<button class="btn btn-sm btn-outline-danger" onclick="deleteDept(' + item.id + ', \'' + escAttr(item.name) + '\')" data-permission="system.department.delete"><i class="bi bi-trash"></i> 删除</button>'
+            +   '</div>'
+            + '</td>'
+            + '</tr>';
+        
+        tbody.insertAdjacentHTML('beforeend', html);
+        
+        // 递归渲染子节点
+        if (hasChildren && isExpanded) {
+            renderTable(item.children, level + 1);
+        }
+    }
+}
+
+// 展开/折叠
+function toggleExpand(id) {
+    expandedIds[id] = expandedIds[id] === false ? true : false;
+    renderTable(treeData, 0);
+}
+
+// 重置搜索
+function resetSearch() {
+    document.getElementById('searchName').value = '';
+    document.getElementById('searchStatus').value = '';
+    loadData();
+}
+
+// 加载上级部门选项（树形）
+function loadParentOptions(excludeId, selectedParentId) {
+    var options = '<option value="0">顶级部门</option>';
+    
+    function buildOptions(list, depth) {
+        for (var i = 0; i < list.length; i++) {
+            var item = list[i];
+            if (item.id === excludeId) continue;
+            var prefix = '';
+            for (var j = 0; j < depth; j++) prefix += '├─ ';
+            var selected = (item.id === selectedParentId) ? ' selected' : '';
+            options += '<option value="' + item.id + '"' + selected + '>' + prefix + item.name + '</option>';
+            if (item.children) buildOptions(item.children, depth + 1);
+        }
+    }
+    buildOptions(treeData, 0);
+    document.getElementById('parentId').innerHTML = options;
+}
+
+// 加载负责人选项
+function loadLeaderOptions() {
+    adminFetch('/admin/admin/list?page=1&page_size=100&status=1')
+    .then(function(result) {
+        if (result.code === 200) {
+            var admins = result.data.list || [];
+            var select = document.getElementById('leaderId');
+            select.innerHTML = '<option value="0">请选择</option>' +
+                admins.map(function(a) {
+                    return '<option value="' + a.id + '">' + (a.nickname || a.username) + '</option>';
+                }).join('');
+        }
+    })
+    .catch(function() { console.error('加载负责人选项失败'); });
+}
+
+// 打开添加弹窗
+function openAddModal(parentId) {
+    document.getElementById('deptForm').reset();
+    document.getElementById('deptId').value = '';
+    document.getElementById('modalTitle').textContent = parentId ? '添加子部门' : '添加顶级部门';
+    loadParentOptions(0, parentId);
+    new bootstrap.Modal(document.getElementById('deptModal')).show();
+}
+
+// 打开编辑弹窗
+function openEditModal(id) {
+    adminFetch('/admin/department/' + id)
+    .then(function(result) {
+        if (result.code === 200) {
+            var data = result.data;
+            document.getElementById('deptId').value = data.id;
+            document.getElementById('deptName').value = data.name;
+            document.getElementById('deptCode').value = data.code;
+            document.getElementById('sort').value = data.sort;
+            document.getElementById('leaderId').value = data.leader_id || 0;
+            var radio = document.querySelector('input[name="status"][value="' + data.status + '"]');
+            if (radio) radio.checked = true;
+            // 同步开关状态
+            var isActive = data.status == 1;
+            document.getElementById('deptStatusSwitch').checked = isActive;
+            document.getElementById('deptStatusLabel').textContent = isActive ? '启用' : '禁用';
+            document.getElementById('deptStatusHidden').value = data.status;
+            document.getElementById('modalTitle').textContent = '编辑部门';
+            loadParentOptions(data.id, data.parent_id);
+            new bootstrap.Modal(document.getElementById('deptModal')).show();
+        } else {
+            showToast(result.message || '加载失败', 'danger');
+        }
+    })
+    .catch(function() { showToast('网络错误', 'danger'); });
+}
+
+// 保存部门
+function saveDept() {
+    var id = document.getElementById('deptId').value;
+    var data = {
+        parent_id: parseInt(document.getElementById('parentId').value) || 0,
+        name: document.getElementById('deptName').value.trim(),
+        code: document.getElementById('deptCode').value.trim(),
+        leader_id: parseInt(document.getElementById('leaderId').value) || 0,
+        sort: parseInt(document.getElementById('sort').value) || 0,
+        status: parseInt(document.querySelector('input[name="status"]:checked').value)
+    };
+    
+    if (!data.name) { showToast('请输入部门名称', 'danger'); return; }
+    if (!data.code) { showToast('请输入部门编码', 'danger'); return; }
+    
+    var url = id ? '/admin/department/' + id : '/admin/department';
+    var method = id ? 'PUT' : 'POST';
+    
+    adminFetch(url, {
+        method: method,
+        body: JSON.stringify(data)
+    })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast(id ? '更新成功' : '创建成功', 'success');
+            bootstrap.Modal.getInstance(document.getElementById('deptModal')).hide();
+            loadData();
+        } else {
+            showToast(result.message || '保存失败', 'danger');
+        }
+    })
+    .catch(function() { showToast('网络错误', 'danger'); });
+}
+
+// 删除部门
+function deleteDept(id, name) {
+    if (!confirm('确定要删除部门 "' + name + '" 吗？\n\n注意：有子部门或成员的部门不能删除。')) return;
+    
+    adminFetch('/admin/department/' + id, {
+        method: 'DELETE'
+    })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast('删除成功', 'success');
+            loadData();
+        } else {
+            showToast(result.message || '删除失败', 'danger');
+        }
+    })
+    .catch(function() { showToast('网络错误', 'danger'); });
+}
+
+// 切换部门状态（标签点击）
+function toggleStatusTag(el, deptId, deptName) {
+    var isActive = el.textContent.trim() === '启用';
+    var newStatus = isActive ? 0 : 1;
+    var action = newStatus === 1 ? '启用' : '停用';
+    if (!confirm('确定要' + action + '部门 "' + deptName + '" 吗？')) return;
+    adminFetch('/admin/department/' + deptId, {
+        method: 'PUT',
+        body: JSON.stringify({ status: newStatus })
+    }).then(function(result) {
+        if (result.code === 200) {
+            showToast(action + '成功', 'success');
+            loadData();
+        } else { showToast(result.message || action + '失败', 'error'); }
+    }).catch(function() { showToast('网络错误', 'error'); });
+}
+
+// Toast 提示（已由 common.js 提供）
+</script>
+{/block}

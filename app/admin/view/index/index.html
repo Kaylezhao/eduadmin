@@ -1,0 +1,1138 @@
+{extend name="iframe_layout" /}
+
+{block name="title"}控制台{/block}
+
+{block name="style"}
+<style>
+    /* =============================================
+       控制台 v2 — 现代玻璃态重设计
+       ============================================= */
+    :root {
+        --p-primary:        #3b82f6;
+        --p-primary-hover:  #2563eb;
+        --p-primary-active: #1d4ed8;
+        --p-primary-bg:     #eff6ff;
+        --p-primary-border: #bfdbfe;
+        --p-bg-page:        #f1f5f9;
+        --p-bg-card:        #ffffff;
+        --p-bg-hover:       #f8fafc;
+        --p-bg-elevated:    #ffffff;
+        --p-text:           #1e293b;
+        --p-text-secondary: #475569;
+        --p-text-tertiary:  #94a3b8;
+        --p-text-heading:   #1e293b;
+        --p-border:         #e2e8f0;
+        --p-border-light:   #f1f5f9;
+        --p-success:        #10b981;
+        --p-warning:        #f59e0b;
+        --p-error:          #ef4444;
+        --p-info:           #3b82f6;
+        --p-radius-sm:      6px;
+        --p-radius-md:      8px;
+        --p-radius-lg:      12px;
+        --p-radius-xl:      16px;
+        --p-radius-2xl:     20px;
+        --p-shadow-sm:      0 1px 2px rgba(0,0,0,.04);
+        --p-shadow-md:      0 4px 12px rgba(0,0,0,.06);
+        --p-shadow-lg:      0 8px 24px rgba(0,0,0,.08);
+        --p-shadow-xl:      0 12px 40px rgba(0,0,0,.12);
+        --p-font:           'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        --p-transition:     .25s cubic-bezier(.4,0,.2,1);
+    }
+    [data-bs-theme="dark"] {
+        --p-primary:#60a5fa;--p-primary-hover:#93c5fd;--p-primary-active:#3b82f6;
+        --p-primary-bg:#1e293b;--p-primary-border:#334155;
+        --p-bg-page:#0b1121;--p-bg-card:#111827;--p-bg-hover:#1a2332;--p-bg-elevated:#1a2332;
+        --p-text:#e2e8f0;--p-text-secondary:#94a3b8;--p-text-tertiary:#64748b;--p-text-heading:#f1f5f9;
+        --p-border:#1e293b;--p-border-light:#1a2332;
+    }
+
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:var(--p-font);background:var(--p-bg-page);color:var(--p-text);font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased;min-height:100vh}
+
+    /* ===== Animations ===== */
+    @keyframes shimmer{0%{background-position:-400px 0}100%{background-position:400px 0}}
+    @keyframes fadeSlideIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+    @keyframes countPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    @keyframes floatUp{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+
+    .skeleton{background:linear-gradient(90deg,#e8ecf1 25%,#f1f3f5 50%,#e8ecf1 75%);background-size:400px 100%;animation:shimmer 1.5s ease-in-out infinite;border-radius:4px}
+    [data-bs-theme="dark"] .skeleton{background:linear-gradient(90deg,#1e293b 25%,#263348 50%,#1e293b 75%)}
+    .skeleton-text{height:14px;margin-bottom:8px;width:70%}
+    .skeleton-text-sm{height:11px;margin-bottom:5px;width:50%}
+    .skeleton-avatar{width:32px;height:32px;border-radius:50%;flex-shrink:0}
+    .skeleton-icon{width:48px;height:48px;border-radius:var(--p-radius-lg);flex-shrink:0}
+    .data-loaded{animation:fadeSlideIn .4s ease-out}
+
+    /* ===== Container ===== */
+    .dashboard-container{width:100%;margin:0 auto;padding:16px 20px}
+
+    /* ===== Card System ===== */
+    .p-card{background:var(--p-bg-card);border:1px solid var(--p-border);border-radius:var(--p-radius-2xl);margin-bottom:20px;box-shadow:var(--p-shadow-sm);overflow:hidden;transition:box-shadow var(--p-transition)}
+    .p-card-head{padding:14px 22px;border-bottom:1px solid var(--p-border);display:flex;justify-content:space-between;align-items:center;gap:12px}
+    .p-card-title{font-size:14px;font-weight:600;color:var(--p-text-heading);margin:0;display:flex;align-items:center;gap:8px;white-space:nowrap}
+    .p-card-title i{font-size:16px;flex-shrink:0}
+    .p-card-extra{display:flex;gap:8px;align-items:center;flex-shrink:0}
+    .p-card-body{padding:20px 22px}
+    .p-card-body.pad-sm{padding:14px 16px}
+    .p-card-body.pad-xs{padding:0}
+
+    /* ===== Welcome Hero ===== */
+    .welcome-hero{position:relative;border-radius:var(--p-radius-2xl);padding:32px 36px;margin-bottom:24px;overflow:hidden;color:#fff;background:linear-gradient(135deg,#3b82f6,#2563eb);box-shadow:0 8px 32px rgba(59,130,246,.25)}
+    [data-bs-theme="dark"] .welcome-hero{background:linear-gradient(135deg,#1e293b,#1e3a5f);box-shadow:0 8px 32px rgba(59,130,246,.15)}
+    .welcome-hero::before{content:'';position:absolute;top:-50%;right:-8%;width:400px;height:400px;background:radial-gradient(circle,rgba(255,255,255,.12) 0%,transparent 70%);border-radius:50%}
+    .welcome-hero::after{content:'';position:absolute;bottom:-30%;left:-5%;width:300px;height:300px;background:radial-gradient(circle,rgba(255,255,255,.06) 0%,transparent 70%);border-radius:50%}
+    [data-bs-theme="dark"] .welcome-hero::before{background:radial-gradient(circle,rgba(59,130,246,.1) 0%,transparent 70%)}
+    [data-bs-theme="dark"] .welcome-hero::after{background:radial-gradient(circle,rgba(59,130,246,.05) 0%,transparent 70%)}
+    .welcome-inner{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px}
+    .welcome-left{display:flex;align-items:center;gap:16px}
+    .welcome-avatar{width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;flex-shrink:0;backdrop-filter:blur(10px);border:2px solid rgba(255,255,255,.25)}
+    .welcome-greeting{font-size:22px;font-weight:700;margin:0 0 2px;letter-spacing:-.2px}
+    .welcome-meta{font-size:13px;opacity:.8;margin:0;font-weight:400}
+    .welcome-right{display:flex;align-items:center;gap:10px}
+    .welcome-hero .btn-publish{background:rgba(255,255,255,.95);border:none;color:#4f46e5;font-weight:600;padding:8px 20px;border-radius:var(--p-radius-md);font-size:13px;transition:all var(--p-transition);font-family:var(--p-font);display:inline-flex;align-items:center;gap:6px}
+    .welcome-hero .btn-publish:hover{background:#fff;transform:translateY(-1px);box-shadow:0 4px 16px rgba(0,0,0,.18)}
+    [data-bs-theme="dark"] .welcome-hero .btn-publish{background:rgba(255,255,255,.08);color:#93a3f0;border:1px solid rgba(255,255,255,.1)}
+    [data-bs-theme="dark"] .welcome-hero .btn-publish:hover{background:rgba(255,255,255,.14);color:#c7d2fe}
+    .btn-refresh{width:36px;height:36px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);border-radius:var(--p-radius-md);color:#fff;cursor:pointer;font-size:16px;transition:all var(--p-transition)}
+    .btn-refresh:hover{background:rgba(255,255,255,.22)}
+    .btn-refresh.spinning i{animation:spin .6s linear}
+    [data-bs-theme="dark"] .btn-refresh{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.08)}
+    [data-bs-theme="dark"] .btn-refresh:hover{background:rgba(255,255,255,.12)}
+    .auto-toggle{display:flex;align-items:center;gap:5px;font-size:11px;opacity:.65;cursor:pointer;user-select:none;white-space:nowrap;font-weight:500;transition:opacity var(--p-transition)}
+    .auto-toggle:hover{opacity:1}
+    .auto-toggle .dot{width:8px;height:8px;border-radius:50%;background:#10b981;box-shadow:0 0 6px rgba(16,185,129,.4);transition:all var(--p-transition)}
+    .auto-toggle.off .dot{background:rgba(255,255,255,.25);box-shadow:none}
+
+    /* ===== Stat Cards ===== */
+    .stat-row{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin-bottom:24px}
+    .stat-card{background:var(--p-bg-card);border:1px solid var(--p-border);border-radius:var(--p-radius-xl);padding:18px 20px;display:flex;align-items:center;gap:14px;transition:all var(--p-transition);position:relative;overflow:hidden;box-shadow:var(--p-shadow-sm);cursor:default}
+    .stat-card:hover{transform:translateY(-3px);box-shadow:0 8px 24px rgba(0,0,0,.07);border-color:var(--p-primary-border)}
+    [data-bs-theme="dark"] .stat-card:hover{box-shadow:0 8px 24px rgba(0,0,0,.25)}
+    .stat-card::after{content:'';position:absolute;top:0;left:0;width:3px;height:100%;border-radius:3px 0 0 3px;transition:all var(--p-transition)}
+    .stat-card:hover::after{width:4px}
+    .stat-card.accent-blue::after{background:var(--p-primary)}
+    .stat-card.accent-green::after{background:var(--p-success)}
+    .stat-card.accent-purple::after{background:#722ed1}
+    .stat-card.accent-orange::after{background:#f59e0b}
+    .stat-card.accent-cyan::after{background:#08979c}
+    .stat-card.accent-red::after{background:#ef4444}
+    .stat-card.pulse .stat-number{animation:countPulse .35s ease-out}
+    .stat-icon{width:44px;height:44px;border-radius:var(--p-radius-lg);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;transition:all var(--p-transition)}
+    .stat-card:hover .stat-icon{transform:scale(1.1)}
+    .stat-icon.blue{background:#eff6ff;color:#3b82f6}
+    .stat-icon.green{background:#ecfdf5;color:#10b981}
+    .stat-icon.orange{background:#fffbeb;color:#f59e0b}
+    .stat-icon.purple{background:#f5f3ff;color:#7c3aed}
+    .stat-icon.cyan{background:#e6fafb;color:#08979c}
+    .stat-icon.red{background:#fef2f2;color:#ef4444}
+    [data-bs-theme="dark"] .stat-icon.blue{background:rgba(59,130,246,.15);color:#60a5fa}
+    [data-bs-theme="dark"] .stat-icon.green{background:rgba(16,185,129,.15);color:#34d399}
+    [data-bs-theme="dark"] .stat-icon.orange{background:rgba(245,158,11,.15);color:#fbbf24}
+    [data-bs-theme="dark"] .stat-icon.purple{background:rgba(124,58,237,.15);color:#a78bfa}
+    [data-bs-theme="dark"] .stat-icon.cyan{background:rgba(8,151,156,.15);color:#22d3ee}
+    [data-bs-theme="dark"] .stat-icon.red{background:rgba(239,68,68,.15);color:#f87171}
+    .stat-number{font-size:26px;font-weight:700;color:var(--p-text-heading);line-height:1.1;letter-spacing:-.4px}
+    .stat-label{font-size:12px;color:var(--p-text-secondary);margin-top:2px;font-weight:500}
+    .stat-sub{font-size:11px;color:var(--p-text-tertiary);margin-top:4px}
+    .stat-sub .up{color:var(--p-success);font-weight:600}
+    .stat-sub .warn{color:var(--p-warning);font-weight:600}
+
+    /* ===== Quick Actions ===== */
+    .quick-btn{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 6px 12px;background:var(--p-bg-card);border:1px solid var(--p-border);border-radius:var(--p-radius-lg);cursor:pointer;transition:all var(--p-transition);width:100%;font-family:var(--p-font)}
+    .quick-btn:hover{border-color:var(--p-primary-border);background:var(--p-primary-bg);transform:translateY(-2px);box-shadow:0 6px 20px rgba(59,130,246,.1)}
+    .quick-icon{width:40px;height:40px;border-radius:var(--p-radius-lg);display:flex;align-items:center;justify-content:center;font-size:18px;background:var(--p-primary-bg);color:var(--p-primary);transition:all var(--p-transition)}
+    .quick-btn:hover .quick-icon{background:var(--p-primary);color:#fff;box-shadow:0 4px 12px rgba(59,130,246,.3)}
+    .quick-btn span{font-size:11px;color:var(--p-text);font-weight:500}
+
+    /* ===== Chart ===== */
+    .chart-wrap{position:relative;min-height:280px}
+    .chart-canvas{width:100%;height:280px;cursor:crosshair;display:block}
+    .chart-tooltip{position:absolute;pointer-events:none;background:rgba(15,23,42,.92);color:#fff;padding:6px 14px;border-radius:var(--p-radius-sm);font-size:12px;font-weight:500;white-space:nowrap;opacity:0;transform:translate(-50%,-130%);transition:opacity .15s;z-index:10;font-family:var(--p-font);backdrop-filter:blur(6px)}
+    .chart-tooltip.show{opacity:1}
+    .chart-tooltip::after{content:'';position:absolute;bottom:-5px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:5px solid rgba(15,23,42,.92)}
+    [data-bs-theme="dark"] .chart-tooltip{background:rgba(226,232,240,.95);color:#0f172a}
+    [data-bs-theme="dark"] .chart-tooltip::after{border-top-color:rgba(226,232,240,.95)}
+
+    /* ===== System Info ===== */
+    .sys-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .sys-item{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--p-bg-hover);border-radius:var(--p-radius-md);transition:all var(--p-transition)}
+    .sys-item:hover{background:var(--p-primary-bg)}
+    .sys-icon{width:34px;height:34px;border-radius:var(--p-radius-md);display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;background:#ecfdf5;color:#10b981}
+    [data-bs-theme="dark"] .sys-icon{background:rgba(0,185,107,.12);color:#34d399}
+    .sys-name{font-size:11px;color:var(--p-text-tertiary);line-height:1.2}
+    .sys-value{font-size:13px;font-weight:600;color:var(--p-text-heading);line-height:1.3}
+
+    /* ===== Pending Items ===== */
+    .pending-item{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--p-bg-hover);border-radius:var(--p-radius-md);margin-bottom:8px;transition:all var(--p-transition);cursor:pointer;border:1px solid transparent}
+    .pending-item:hover{background:var(--p-primary-bg);border-color:var(--p-primary-border);transform:translateX(3px)}
+    .pending-item:last-child{margin-bottom:0}
+    .pending-icon{width:34px;height:34px;border-radius:var(--p-radius-md);display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+    .pending-icon.orange{background:#fffbeb;color:#f59e0b}
+    .pending-icon.red{background:#fef2f2;color:#ef4444}
+    .pending-icon.blue{background:#eff6ff;color:#3b82f6}
+    [data-bs-theme="dark"] .pending-icon.orange{background:rgba(245,158,11,.12);color:#fbbf24}
+    [data-bs-theme="dark"] .pending-icon.red{background:rgba(239,68,68,.12);color:#f87171}
+    [data-bs-theme="dark"] .pending-icon.blue{background:rgba(59,130,246,.12);color:#60a5fa}
+    .pending-text{flex:1;font-size:13px;color:var(--p-text);font-weight:500}
+    .pending-badge{min-width:24px;height:24px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;padding:0 7px}
+    .pending-badge.orange{background:#fffbeb;color:#f59e0b}
+    .pending-badge.red{background:#fef2f2;color:#ef4444}
+    .pending-badge.blue{background:#eff6ff;color:#3b82f6}
+    [data-bs-theme="dark"] .pending-badge.orange{background:rgba(245,158,11,.15);color:#fbbf24}
+    [data-bs-theme="dark"] .pending-badge.red{background:rgba(239,68,68,.15);color:#f87171}
+    [data-bs-theme="dark"] .pending-badge.blue{background:rgba(59,130,246,.15);color:#60a5fa}
+
+    /* ===== Log ===== */
+    .log-item{display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid var(--p-border-light);transition:background var(--p-transition);align-items:flex-start}
+    .log-item:hover{background:var(--p-bg-hover)}
+    .log-item:last-child{border-bottom:none}
+    .log-avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#3b82f6,#60a5fa);display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff;font-weight:700;flex-shrink:0}
+    [data-bs-theme="dark"] .log-avatar{background:linear-gradient(135deg,#60a5fa,#3b82f6)}
+    .log-text{font-size:13px;color:var(--p-text);line-height:1.5}
+    .log-text strong{color:var(--p-text-heading);font-weight:600}
+    .log-time{font-size:11.5px;color:var(--p-text-tertiary);margin-top:2px}
+    .log-skeleton{display:flex;gap:12px;padding:12px 16px;align-items:center;border-bottom:1px solid var(--p-border-light)}
+
+    /* ===== Latest Table ===== */
+    .latest-table{margin:0}
+    .latest-table thead th{font-size:12px;font-weight:600;color:var(--p-text-secondary);border-bottom:1px solid var(--p-border);background:var(--p-bg-hover);padding:10px 14px;white-space:nowrap}
+    .latest-table tbody td{font-size:13px;vertical-align:middle;padding:11px 14px;border-bottom:1px solid var(--p-border-light)}
+    .latest-table tbody tr:last-child td{border-bottom:none}
+    .latest-table tbody tr:hover{background:var(--p-primary-bg)}
+
+    /* ===== Tags ===== */
+    .ant-tag{display:inline-flex;align-items:center;padding:2px 10px;border-radius:4px;font-size:11.5px;font-weight:500;line-height:1.4}
+    .ant-tag-default{background:var(--p-bg-hover);color:var(--p-text-secondary)}
+    .ant-tag-success{background:#ecfdf5;color:#10b981}
+    .ant-tag-warning{background:#fffbeb;color:#d97706}
+    .ant-tag-blue{background:var(--p-primary-bg);color:var(--p-primary)}
+    [data-bs-theme="dark"] .ant-tag-success{background:rgba(16,185,129,.15);color:#34d399}
+    [data-bs-theme="dark"] .ant-tag-warning{background:rgba(245,158,11,.15);color:#fbbf24}
+
+    /* ===== Error/Retry ===== */
+    .error-retry{text-align:center;padding:20px;color:var(--p-text-tertiary);font-size:13px}
+    .error-retry .btn-retry{display:inline-flex;align-items:center;gap:5px;margin-top:8px;padding:5px 16px;font-size:12px;border:1px solid var(--p-border);border-radius:var(--p-radius-sm);background:var(--p-bg-card);color:var(--p-text-secondary);cursor:pointer;transition:all var(--p-transition);font-family:var(--p-font);font-weight:500}
+    .error-retry .btn-retry:hover{border-color:var(--p-primary);color:var(--p-primary);background:var(--p-primary-bg)}
+
+    /* ===== Buttons ===== */
+    .btn-primary{background:var(--p-primary);border-color:var(--p-primary);border-radius:var(--p-radius-sm);font-weight:500;padding:7px 18px;font-size:13px;font-family:var(--p-font);transition:all var(--p-transition)}
+    .btn-primary:hover{background:var(--p-primary-hover);border-color:var(--p-primary-hover);box-shadow:0 2px 8px rgba(59,130,246,.25)}
+    .btn-sm{padding:4px 12px;font-size:12px}
+    .btn-default{background:var(--p-bg-card);color:var(--p-text-secondary);border:1px solid var(--p-border);border-radius:var(--p-radius-sm);font-weight:500;padding:6px 16px;font-size:13px;font-family:var(--p-font);transition:all var(--p-transition)}
+    .btn-default:hover{background:var(--p-bg-hover);border-color:var(--p-primary);color:var(--p-primary)}
+
+    /* ===== Responsive ===== */
+    @media(max-width:1399px){.stat-row{grid-template-columns:repeat(3,1fr)}}
+    @media(max-width:1199px){.stat-number{font-size:24px}.stat-icon{width:40px;height:40px;font-size:18px}}
+    @media(max-width:991px){.dashboard-container{padding:14px 16px}.welcome-hero{padding:24px 28px}.welcome-greeting{font-size:18px}.stat-row{grid-template-columns:repeat(2,1fr);gap:10px}.stat-card{padding:14px 16px;gap:10px}.stat-number{font-size:22px}.chart-canvas{height:240px}.chart-wrap{min-height:240px}}
+    @media(max-width:767px){.p-card-head{padding:12px 16px}.p-card-body{padding:16px}.p-card-body.pad-sm{padding:12px}.sys-grid{grid-template-columns:1fr}.stat-row{grid-template-columns:repeat(2,1fr);gap:8px}.stat-card{padding:12px 14px}.stat-icon{width:36px;height:36px;font-size:16px;border-radius:var(--p-radius-md)}.stat-number{font-size:20px}.stat-label{font-size:11px}.log-item{padding:10px 12px}}
+    @media(max-width:575px){.welcome-inner{flex-direction:column;align-items:flex-start}.welcome-right{width:100%;justify-content:flex-start}.stat-row{grid-template-columns:1fr 1fr;gap:8px}.quick-btn{padding:14px 4px 10px}.quick-icon{width:34px;height:34px;font-size:15px}}
+</style>
+{/block}
+
+{block name="content"}
+
+<div class="dashboard-container">
+
+<!-- 欢迎横幅 -->
+<div class="welcome-hero">
+    <div class="welcome-inner">
+        <div class="welcome-left">
+            <div class="welcome-avatar" id="welcomeAvatar"></div>
+            <div>
+                <h2 class="welcome-greeting" id="welcomeTitle" data-i18n="dashboard.welcome">欢迎使用内容管理系统</h2>
+                <p class="welcome-meta" id="welcomeSub" data-i18n="dashboard.loading">加载中...</p>
+            </div>
+        </div>
+        <div class="welcome-right">
+            <button class="btn-publish" onclick="parent.goPage('/admin/article/index','发布内容',this)">
+                <i class="bi bi-plus-lg"></i> <span data-i18n="dashboard.quick_publish">快速发布</span>
+            </button>
+            <button class="btn-refresh" id="btnRefresh" onclick="refreshDashboard()" title="刷新数据">
+                <i class="bi bi-arrow-clockwise"></i>
+            </button>
+            <div class="auto-toggle" id="autoRefreshToggle" onclick="toggleAutoRefresh()" title="自动刷新">
+                <span class="dot"></span>
+                <span data-i18n="dashboard.auto_refresh">自动刷新</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 统计卡片行 -->
+<div class="stat-row" id="statsRow">
+    <div class="stat-card accent-blue">
+        <div class="stat-icon blue"><i class="bi bi-file-earmark-text"></i></div>
+        <div style="flex:1">
+            <div class="stat-number" id="statArticles">-</div>
+            <div class="stat-label" data-i18n="dashboard.total_articles">内容总数</div>
+            <div class="stat-sub"><span class="up" id="statToday">0</span> <span data-i18n="dashboard.today_new">今日新增</span></div>
+        </div>
+    </div>
+    <div class="stat-card accent-green">
+        <div class="stat-icon green"><i class="bi bi-check-circle"></i></div>
+        <div style="flex:1">
+            <div class="stat-number" id="statPublished">-</div>
+            <div class="stat-label" data-i18n="dashboard.published">已发布</div>
+            <div class="stat-sub"><span class="warn" id="statDrafts">0</span> <span data-i18n="dashboard.draft">草稿</span></div>
+        </div>
+    </div>
+    <div class="stat-card accent-purple">
+        <div class="stat-icon purple"><i class="bi bi-diagram-2"></i></div>
+        <div style="flex:1">
+            <div class="stat-number" id="statCategories">-</div>
+            <div class="stat-label" data-i18n="dashboard.categories">栏目</div>
+            <div class="stat-sub"><span id="statModels">-</span> <span data-i18n="dashboard.models">个模型</span></div>
+        </div>
+    </div>
+    <div class="stat-card accent-orange">
+        <div class="stat-icon orange"><i class="bi bi-chat-dots"></i></div>
+        <div style="flex:1">
+            <div class="stat-number" id="statComments">-</div>
+            <div class="stat-label" data-i18n="dashboard.comments">评论</div>
+            <div class="stat-sub"><span class="warn" id="statPendingComments">0</span> <span data-i18n="dashboard.pending_review">待审核</span></div>
+        </div>
+    </div>
+    <div class="stat-card accent-cyan">
+        <div class="stat-icon cyan"><i class="bi bi-paperclip"></i></div>
+        <div style="flex:1">
+            <div class="stat-number" id="statAttachments">-</div>
+            <div class="stat-label" data-i18n="dashboard.attachments">附件</div>
+        </div>
+    </div>
+    <div class="stat-card accent-red">
+        <div class="stat-icon red"><i class="bi bi-people"></i></div>
+        <div style="flex:1">
+            <div class="stat-number" id="statAdmins">-</div>
+            <div class="stat-label" data-i18n="dashboard.admins">管理员</div>
+            <div class="stat-sub"><span class="up" id="statOnline">0</span> <span data-i18n="dashboard.online">在线</span></div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- 左栏 -->
+    <div class="col-lg-8">
+
+        <!-- 快捷操作 -->
+        <div class="p-card">
+            <div class="p-card-head">
+                <h5 class="p-card-title"><i class="bi bi-lightning-charge-fill" style="color:var(--p-warning)"></i><span data-i18n="dashboard.quick_actions">快捷操作</span></h5>
+            </div>
+            <div class="p-card-body pad-sm">
+                <div class="row g-2 g-md-3">
+                    <div class="col-6 col-sm-4 col-md-3 col-lg-2">
+                        <button class="quick-btn" onclick="parent.goPage('/admin/article/index','内容管理',this)">
+                            <div class="quick-icon"><i class="bi bi-file-earmark-plus"></i></div>
+                            <span data-i18n="dashboard.publish_content">发布内容</span>
+                        </button>
+                    </div>
+                    <div class="col-6 col-sm-4 col-md-3 col-lg-2">
+                        <button class="quick-btn" onclick="parent.goPage('/admin/category','栏目管理',this)">
+                            <div class="quick-icon"><i class="bi bi-folder2-open"></i></div>
+                            <span data-i18n="dashboard.category_manage">栏目管理</span>
+                        </button>
+                    </div>
+                    <div class="col-6 col-sm-4 col-md-3 col-lg-2">
+                        <button class="quick-btn" onclick="parent.goPage('/admin/model','模型管理',this)">
+                            <div class="quick-icon"><i class="bi bi-boxes"></i></div>
+                            <span data-i18n="dashboard.model_manage">模型管理</span>
+                        </button>
+                    </div>
+                    <div class="col-6 col-sm-4 col-md-3 col-lg-2">
+                        <button class="quick-btn" onclick="parent.goPage('/admin/attachment','附件管理',this)">
+                            <div class="quick-icon"><i class="bi bi-paperclip"></i></div>
+                            <span data-i18n="dashboard.attachment_manage">附件管理</span>
+                        </button>
+                    </div>
+                    <div class="col-6 col-sm-4 col-md-3 col-lg-2">
+                        <button class="quick-btn" onclick="parent.goPage('/admin/admin','人员管理',this)">
+                            <div class="quick-icon"><i class="bi bi-person-plus"></i></div>
+                            <span data-i18n="dashboard.staff_manage">人员管理</span>
+                        </button>
+                    </div>
+                    <div class="col-6 col-sm-4 col-md-3 col-lg-2">
+                        <button class="quick-btn" onclick="parent.goPage('/admin/config','系统设置',this)">
+                            <div class="quick-icon"><i class="bi bi-gear"></i></div>
+                            <span data-i18n="dashboard.system_settings">系统设置</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 内容趋势 -->
+        <div class="p-card" id="trendCard">
+            <div class="p-card-head">
+                <h5 class="p-card-title"><i class="bi bi-graph-up" style="color:var(--p-primary)"></i><span data-i18n="dashboard.content_trend">内容趋势</span></h5>
+                <div class="p-card-extra">
+                    <span class="text-muted" style="font-size:12px" data-i18n="dashboard.last_7_days">近7天</span>
+                </div>
+            </div>
+            <div class="p-card-body pad-sm chart-wrap">
+                <div class="chart-tooltip" id="chartTooltip"></div>
+                <canvas id="trendChart" class="chart-canvas"></canvas>
+                <div id="trendSkeleton" class="d-flex align-items-center justify-content-center" style="height:260px">
+                    <div class="skeleton" style="width:92%;height:200px;border-radius:6px"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 最新内容 -->
+        <div class="p-card" id="latestCard">
+            <div class="p-card-head">
+                <h5 class="p-card-title"><i class="bi bi-journal-text" style="color:var(--p-primary)"></i><span data-i18n="dashboard.latest_content">最新内容</span></h5>
+                <div class="p-card-extra">
+                    <button class="btn btn-primary btn-sm" onclick="parent.goPage('/admin/article/index','内容管理',this)" data-i18n="dashboard.view_all">查看全部</button>
+                </div>
+            </div>
+            <div class="p-card-body pad-xs">
+                <table class="table table-hover latest-table">
+                    <thead>
+                        <tr>
+                            <th data-i18n="article.title">标题</th>
+                            <th style="width:100px" data-i18n="article.category">栏目</th>
+                            <th style="width:80px" data-i18n="article.author">作者</th>
+                            <th style="width:140px" data-i18n="article.publish_time">发布时间</th>
+                            <th style="width:80px" data-i18n="article.status">状态</th>
+                        </tr>
+                    </thead>
+                    <tbody id="latestList">
+                        <tr id="latestSkeleton"><td colspan="5">
+                            <div class="skeleton skeleton-text" style="width:85%"></div>
+                            <div class="skeleton skeleton-text" style="width:75%"></div>
+                            <div class="skeleton skeleton-text" style="width:60%"></div>
+                            <div class="skeleton skeleton-text" style="width:80%"></div>
+                            <div class="skeleton skeleton-text" style="width:55%"></div>
+                        </td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右栏 -->
+    <div class="col-lg-4">
+
+        <!-- 系统信息 -->
+        <div class="p-card" id="sysCard">
+            <div class="p-card-head">
+                <h5 class="p-card-title"><i class="bi bi-cpu" style="color:var(--p-primary)"></i><span data-i18n="dashboard.system_info">系统信息</span></h5>
+            </div>
+            <div class="p-card-body pad-sm" id="sysBody">
+                <div id="sysSkeleton">
+                    <div class="sys-grid">
+                        <div class="sys-item"><div class="skeleton skeleton-icon"></div><div style="flex:1"><div class="skeleton skeleton-text-sm" style="width:80px"></div><div class="skeleton skeleton-text" style="width:120px"></div></div></div>
+                        <div class="sys-item"><div class="skeleton skeleton-icon"></div><div style="flex:1"><div class="skeleton skeleton-text-sm" style="width:80px"></div><div class="skeleton skeleton-text" style="width:120px"></div></div></div>
+                        <div class="sys-item"><div class="skeleton skeleton-icon"></div><div style="flex:1"><div class="skeleton skeleton-text-sm" style="width:80px"></div><div class="skeleton skeleton-text" style="width:120px"></div></div></div>
+                        <div class="sys-item"><div class="skeleton skeleton-icon"></div><div style="flex:1"><div class="skeleton skeleton-text-sm" style="width:80px"></div><div class="skeleton skeleton-text" style="width:120px"></div></div></div>
+                        <div class="sys-item"><div class="skeleton skeleton-icon"></div><div style="flex:1"><div class="skeleton skeleton-text-sm" style="width:80px"></div><div class="skeleton skeleton-text" style="width:120px"></div></div></div>
+                    </div>
+                </div>
+                <div id="sysContent" style="display:none">
+                    <div class="sys-grid">
+                        <div class="sys-item">
+                            <div class="sys-icon"><i class="bi bi-code-slash"></i></div>
+                            <div>
+                                <div class="sys-name" data-i18n="dashboard.php_version">PHP 版本</div>
+                                <div class="sys-value" id="phpVersion">-</div>
+                            </div>
+                        </div>
+                        <div class="sys-item">
+                            <div class="sys-icon"><i class="bi bi-database"></i></div>
+                            <div>
+                                <div class="sys-name" data-i18n="dashboard.database">数据库</div>
+                                <div class="sys-value" id="dbVersion">-</div>
+                            </div>
+                        </div>
+                        <div class="sys-item">
+                            <div class="sys-icon"><i class="bi bi-box"></i></div>
+                            <div>
+                                <div class="sys-name" data-i18n="dashboard.framework">框架</div>
+                                <div class="sys-value" id="tpVersion">-</div>
+                            </div>
+                        </div>
+                        <div class="sys-item">
+                            <div class="sys-icon"><i class="bi bi-hdd"></i></div>
+                            <div>
+                                <div class="sys-name" data-i18n="dashboard.os">操作系统</div>
+                                <div class="sys-value" id="osInfo">-</div>
+                            </div>
+                        </div>
+                        <div class="sys-item">
+                            <div class="sys-icon"><i class="bi bi-clock"></i></div>
+                            <div>
+                                <div class="sys-name" data-i18n="dashboard.server_time">服务器时间</div>
+                                <div class="sys-value" id="serverTime">-</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-3 pt-3 border-top d-flex justify-content-between align-items-center">
+                        <span style="font-size:13px;color:var(--p-text-secondary)" data-i18n="dashboard.system_version">系统版本</span>
+                        <span class="ant-tag ant-tag-blue">EduAdmin v1.0.0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 待处理事项 -->
+        <div class="p-card" id="pendingCard">
+            <div class="p-card-head">
+                <h5 class="p-card-title"><i class="bi bi-bell" style="color:var(--p-warning)"></i><span data-i18n="dashboard.pending">待处理</span></h5>
+                <div class="p-card-extra">
+                    <span class="badge bg-danger" id="pendingTotal" style="display:none">0</span>
+                </div>
+            </div>
+            <div class="p-card-body pad-sm">
+                <div id="pendingList">
+                    <div class="pending-item" style="cursor:default">
+                        <div class="skeleton" style="width:34px;height:34px;border-radius:8px;flex-shrink:0"></div>
+                        <div class="skeleton skeleton-text" style="width:70px"></div>
+                        <div class="skeleton" style="width:24px;height:24px;border-radius:12px"></div>
+                    </div>
+                    <div class="pending-item" style="cursor:default">
+                        <div class="skeleton" style="width:34px;height:34px;border-radius:8px;flex-shrink:0"></div>
+                        <div class="skeleton skeleton-text" style="width:70px"></div>
+                        <div class="skeleton" style="width:24px;height:24px;border-radius:12px"></div>
+                    </div>
+                    <div class="pending-item" style="cursor:default">
+                        <div class="skeleton" style="width:34px;height:34px;border-radius:8px;flex-shrink:0"></div>
+                        <div class="skeleton skeleton-text" style="width:85px"></div>
+                        <div class="skeleton" style="width:24px;height:24px;border-radius:12px"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 操作日志 -->
+        <div class="p-card" id="logCard">
+            <div class="p-card-head">
+                <h5 class="p-card-title"><i class="bi bi-clock-history" style="color:var(--p-primary)"></i><span data-i18n="dashboard.operation_log">操作日志</span></h5>
+                <div class="p-card-extra">
+                    <button class="btn btn-default btn-sm" onclick="parent.goPage('/admin/log','日志管理',this)" data-i18n="dashboard.view_all">查看全部</button>
+                </div>
+            </div>
+            <div class="p-card-body pad-xs">
+                <div id="recentLogs">
+                    <div class="log-skeleton"><div class="skeleton skeleton-avatar"></div><div style="flex:1"><div class="skeleton skeleton-text" style="width:60%"></div><div class="skeleton skeleton-text-sm" style="width:30%"></div></div></div>
+                    <div class="log-skeleton"><div class="skeleton skeleton-avatar"></div><div style="flex:1"><div class="skeleton skeleton-text" style="width:55%"></div><div class="skeleton skeleton-text-sm" style="width:25%"></div></div></div>
+                    <div class="log-skeleton"><div class="skeleton skeleton-avatar"></div><div style="flex:1"><div class="skeleton skeleton-text" style="width:65%"></div><div class="skeleton skeleton-text-sm" style="width:35%"></div></div></div>
+                    <div class="log-skeleton"><div class="skeleton skeleton-avatar"></div><div style="flex:1"><div class="skeleton skeleton-text" style="width:50%"></div><div class="skeleton skeleton-text-sm" style="width:28%"></div></div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+</div><!-- /dashboard-container -->
+
+{/block}
+
+{block name="script"}
+<script>
+// ========== 工具函数 ==========
+
+function api(url) {
+    return adminFetch(url).then(function(res) {
+        if (res && res.code === 200) return res.data;
+        console.warn('API 请求失败:', url, res);
+        return null;
+    }).catch(function(e) {
+        console.error('API 网络错误:', url, e);
+        return null;
+    });
+}
+
+// 数字滚动动画
+function animateCounter(el, target, duration) {
+    if (!el) return;
+    duration = duration || 600;
+    var start = parseInt(el.textContent) || 0;
+    if (start === target) { el.textContent = target; return; }
+    var startTime = null;
+    function step(timestamp) {
+        if (!startTime) startTime = timestamp;
+        var progress = Math.min((timestamp - startTime) / duration, 1);
+        // easeOutCubic
+        var eased = 1 - Math.pow(1 - progress, 3);
+        var current = Math.round(start + (target - start) * eased);
+        el.textContent = current;
+        if (progress < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+}
+
+// ========== 全局状态 ==========
+
+var chartData = null;          // 缓存图表数据避免 resize 重复请求
+var autoRefreshTimer = null;
+var autoRefreshOn = false;
+var isFirstLoad = true;
+
+// ========== 数据加载 ==========
+
+function initDashboard() {
+    // 并行加载所有数据
+    Promise.all([
+        loadStatsAndPending(),
+        loadTrend(),
+        loadLatest(),
+        loadSystem(),
+        loadLogs()
+    ]).then(function() {
+        isFirstLoad = false;
+        updateWelcome();
+        loadTranslations();
+    });
+}
+
+// 统计数据 + 待处理（合并为一次请求）
+function loadStatsAndPending() {
+    return api('/admin/dashboard/stats').then(function(data) {
+        if (!data) {
+            showStatsError();
+            showPendingError();
+            return;
+        }
+
+        // 更新统计卡片
+        var statMap = {
+            statArticles: data.articles || 0,
+            statPublished: data.published || 0,
+            statDrafts: data.drafts || 0,
+            statCategories: data.categories || 0,
+            statModels: data.models || 0,
+            statComments: data.comments || 0,
+            statPendingComments: data.pending_comments || 0,
+            statAttachments: data.attachments || 0,
+            statAdmins: data.admins || 0,
+            statOnline: data.online || 0,
+            statToday: data.today_articles || 0
+        };
+
+        Object.keys(statMap).forEach(function(id) {
+            animateCounter(document.getElementById(id), statMap[id]);
+            // 脉冲动画
+            var card = document.getElementById(id).closest('.stat-card');
+            if (card && !isFirstLoad) { card.classList.add('pulse'); setTimeout(function() { card.classList.remove('pulse'); }, 400); }
+        });
+
+        // 更新待处理
+        updatePending(data.drafts || 0, data.pending_comments || 0, data.online || 0);
+    });
+}
+
+function showStatsError() {
+    // 统计卡片加载失败时显示重试
+    var ids = ['statArticles','statPublished','statDrafts','statCategories','statModels','statComments','statPendingComments','statAttachments','statAdmins','statOnline','statToday'];
+    ids.forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.textContent = '!';
+    });
+}
+
+// 趋势图
+function loadTrend() {
+    console.log('[Trend] 开始加载趋势数据...');
+    return api('/admin/dashboard/trend').then(function(data) {
+        console.log('[Trend] API 返回:', data);
+        var skeleton = document.getElementById('trendSkeleton');
+        if (skeleton) skeleton.style.display = 'none';
+        
+        if (!data) {
+            console.warn('[Trend] 数据为空，绘制空状态图');
+            drawEmptyChart();
+            return;
+        }
+        
+        // 验证数据格式
+        if (!data.dates || !data.counts || !Array.isArray(data.dates) || !Array.isArray(data.counts)) {
+            console.error('[Trend] 数据格式异常:', data);
+            drawErrorChart('数据格式错误');
+            return;
+        }
+        
+        if (data.dates.length === 0) {
+            console.warn('[Trend] 日期数组为空，绘制空状态图');
+            drawEmptyChart();
+            return;
+        }
+        
+        chartData = data;
+        var sum = data.counts.reduce(function(a, b) { return a + b; }, 0);
+        console.log('[Trend] 绘制趋势图: ' + data.dates.length + ' 天, 总计 ' + sum + ' 条');
+        drawChart(data.dates, data.counts);
+    }).catch(function(e) {
+        console.error('[Trend] 加载异常:', e);
+        var skeleton = document.getElementById('trendSkeleton');
+        if (skeleton) skeleton.style.display = 'none';
+        drawErrorChart('加载失败: ' + (e.message || '网络错误'));
+    });
+}
+
+// 最新内容
+function loadLatest() {
+    return api('/admin/dashboard/latest?limit=5').then(function(data) {
+        var skeleton = document.getElementById('latestSkeleton');
+        if (skeleton) skeleton.style.display = 'none';
+
+        var tbody = document.getElementById('latestList');
+        if (!data) {
+            tbody.innerHTML = '<tr><td colspan="5"><div class="error-retry">加载失败 <button class="btn-retry" onclick="loadLatest()"><i class="bi bi-arrow-repeat"></i> 重试</button></div></td></tr>';
+            return;
+        }
+
+        if (data.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4" data-i18n="common.no_data">暂无内容</td></tr>';
+            return;
+        }
+
+        var html = '';
+        for (var i = 0; i < data.length; i++) {
+            var item = data[i];
+            var badge = item.status === 2
+                ? '<span class="ant-tag ant-tag-success">已发布</span>'
+                : (item.status === 1 ? '<span class="ant-tag ant-tag-warning">待审核</span>' : '<span class="ant-tag ant-tag-default">草稿</span>');
+            var title = escHtml(item.title || '无标题');
+            var catName = escHtml(item.channel_name || '未分类');
+            var author = escHtml(item.author_name || item.author || '-');
+            var time = item.create_time ? item.create_time.substring(0, 16) : '-';
+
+            html += '<tr class="data-loaded" style="animation-delay:' + (i * 0.05) + 's">'
+                + '<td><i class="bi bi-file-earmark-text text-muted me-2"></i>' + title + '</td>'
+                + '<td><span class="ant-tag ant-tag-default">' + catName + '</span></td>'
+                + '<td>' + author + '</td>'
+                + '<td>' + time + '</td>'
+                + '<td>' + badge + '</td>'
+                + '</tr>';
+        }
+        tbody.innerHTML = html;
+    });
+}
+
+// 待处理
+function updatePending(drafts, comments, online) {
+    var container = document.getElementById('pendingList');
+    if (!container) return;
+
+    var html = '';
+    html += '<div class="pending-item data-loaded" onclick="parent.goPage(\'/admin/article/index\',\'内容管理\',this)">';
+    html += '<div class="pending-icon orange"><i class="bi bi-file-earmark"></i></div>';
+    html += '<span class="pending-text" data-i18n="dashboard.draft_content">草稿内容</span>';
+    html += '<span class="pending-badge orange">' + drafts + '</span></div>';
+
+    html += '<div class="pending-item data-loaded" onclick="parent.goPage(\'/admin/comment\',\'评论管理\',this)">';
+    html += '<div class="pending-icon red"><i class="bi bi-chat-dots"></i></div>';
+    html += '<span class="pending-text" data-i18n="dashboard.pending_comments">待审评论</span>';
+    html += '<span class="pending-badge red">' + comments + '</span></div>';
+
+    html += '<div class="pending-item data-loaded" onclick="parent.goPage(\'/admin/admin\',\'人员管理\',this)">';
+    html += '<div class="pending-icon blue"><i class="bi bi-person-check"></i></div>';
+    html += '<span class="pending-text" data-i18n="dashboard.online_admins">在线管理员</span>';
+    html += '<span class="pending-badge blue">' + online + '</span></div>';
+
+    container.innerHTML = html;
+
+    var total = drafts + comments;
+    var badge = document.getElementById('pendingTotal');
+    if (badge) {
+        badge.textContent = total;
+        badge.style.display = total > 0 ? '' : 'none';
+    }
+}
+
+function showPendingError() {
+    var container = document.getElementById('pendingList');
+    if (container) {
+        container.innerHTML = '<div class="error-retry">加载失败 <button class="btn-retry" onclick="loadStatsAndPending()"><i class="bi bi-arrow-repeat"></i> 重试</button></div>';
+    }
+}
+
+// 系统信息
+function loadSystem() {
+    return api('/admin/dashboard/system').then(function(data) {
+        var skeleton = document.getElementById('sysSkeleton');
+        var content = document.getElementById('sysContent');
+        if (!data) {
+            if (skeleton) skeleton.innerHTML = '<div class="error-retry">加载失败 <button class="btn-retry" onclick="loadSystem()"><i class="bi bi-arrow-repeat"></i> 重试</button></div>';
+            return;
+        }
+        if (skeleton) skeleton.style.display = 'none';
+        if (content) content.style.display = '';
+
+        document.getElementById('phpVersion').textContent = data.php_version || '-';
+        document.getElementById('dbVersion').textContent  = 'MySQL ' + (data.db_version || '-');
+        document.getElementById('tpVersion').textContent  = 'ThinkPHP ' + (data.thinkphp_version || '-');
+        document.getElementById('osInfo').textContent     = data.os || '-';
+        document.getElementById('serverTime').textContent = data.server_time || '-';
+    });
+}
+
+// 操作日志
+function loadLogs() {
+    return api('/admin/log/list?page=1&limit=8').then(function(data) {
+        var container = document.getElementById('recentLogs');
+        if (!data) {
+            container.innerHTML = '<div class="error-retry">加载失败 <button class="btn-retry" onclick="loadLogs()"><i class="bi bi-arrow-repeat"></i> 重试</button></div>';
+            return;
+        }
+
+        var logs = data.list || [];
+        if (logs.length === 0) {
+            container.innerHTML = '<div class="text-center text-muted py-3" data-i18n="common.no_data">暂无日志</div>';
+            return;
+        }
+
+        var html = '';
+        for (var i = 0; i < logs.length; i++) {
+            var log = logs[i];
+            var name = escHtml(log.admin_name || '管理员');
+            var title = escHtml(log.title || '未知操作');
+            var time = log.create_time ? log.create_time.substring(0, 16) : '-';
+
+            html += '<div class="log-item data-loaded" style="animation-delay:' + (i * 0.04) + 's">'
+                + '<div class="log-avatar">' + name.substring(0, 1) + '</div>'
+                + '<div>'
+                + '<div class="log-text"><strong>' + name + '</strong> ' + title + '</div>'
+                + '<div class="log-time">' + time + '</div>'
+                + '</div>'
+                + '</div>';
+        }
+        container.innerHTML = html;
+    });
+}
+
+// ========== Canvas 趋势图（含 Tooltip） ==========
+
+var _chartPoints = [];      // 存储数据点坐标供 tooltip 使用
+var _chartMeta = {};        // 存储图表元数据
+
+function isDarkMode() {
+    var theme = document.documentElement.getAttribute('data-bs-theme');
+    return theme === 'dark';
+}
+
+function drawChart(dates, counts) {
+    var canvas = document.getElementById('trendChart');
+    if (!canvas || !canvas.getContext) {
+        console.warn('[Trend] Canvas 不可用，无法绘制图表');
+        return;
+    }
+    var ctx = canvas.getContext('2d');
+    var dpr = window.devicePixelRatio || 1;
+
+    var rect = canvas.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) {
+        console.warn('[Trend] Canvas 尺寸异常 (w=' + rect.width + ', h=' + rect.height + ')，延迟重试');
+        setTimeout(function() { drawChart(dates, counts); }, 300);
+        return;
+    }
+    canvas.width  = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.scale(dpr, dpr);
+
+    var W = rect.width;
+    var H = rect.height;
+    var padL = 40, padR = 20, padT = 20, padB = 36;
+    var cW = W - padL - padR;
+    var cH = H - padT - padB;
+
+    ctx.clearRect(0, 0, W, H);
+
+    if (!dates.length) {
+        drawEmptyChart();
+        return;
+    }
+
+    // 暗色模式适配
+    var dark = isDarkMode();
+    var gridColor = dark ? '#1e293b' : '#f0f0f0';
+    var axisColor = dark ? '#64748b' : '#999';
+    var lineColor = dark ? '#60a5fa' : '#3b82f6';
+    var fillTop = dark ? 'rgba(96,165,250,0.2)' : 'rgba(59,130,246,0.25)';
+    var fillBot = dark ? 'rgba(96,165,250,0.02)' : 'rgba(59,130,246,0.02)';
+
+    var maxVal = Math.max.apply(null, counts);
+    maxVal = maxVal > 0 ? Math.ceil(maxVal * 1.2) : 5;
+
+    // 背景网格
+    ctx.strokeStyle = gridColor;
+    ctx.lineWidth = 1;
+    var gridLines = 5;
+    for (var g = 0; g <= gridLines; g++) {
+        var gy = padT + (cH / gridLines) * g;
+        ctx.beginPath();
+        ctx.moveTo(padL, gy);
+        ctx.lineTo(W - padR, gy);
+        ctx.stroke();
+
+        var val = Math.round(maxVal - (maxVal / gridLines) * g);
+        ctx.fillStyle = axisColor;
+        ctx.font = '11px sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(val, padL - 8, gy + 4);
+    }
+
+    // 数据点坐标
+    var points = [];
+    for (var i = 0; i < dates.length; i++) {
+        var x = padL + (cW / (dates.length - 1 || 1)) * i;
+        var y = padT + cH - (counts[i] / maxVal) * cH;
+        points.push({ x: x, y: y, date: dates[i], count: counts[i] });
+    }
+
+    _chartPoints = points;
+    _chartMeta = { padL: padL, padR: padR, padT: padT, padB: padB, cW: cW, cH: cH, W: W, H: H };
+
+    // X轴标签
+    ctx.fillStyle = axisColor;
+    ctx.font = '11px sans-serif';
+    ctx.textAlign = 'center';
+    for (var i = 0; i < dates.length; i++) {
+        ctx.fillText(dates[i], points[i].x, H - padB + 20);
+    }
+
+    // 渐变填充
+    var gradient = ctx.createLinearGradient(0, padT, 0, padT + cH);
+    gradient.addColorStop(0, fillTop);
+    gradient.addColorStop(1, fillBot);
+
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, padT + cH);
+    for (var i = 0; i < points.length; i++) {
+        if (i === 0) { ctx.lineTo(points[i].x, points[i].y); }
+        else {
+            var cpx = (points[i - 1].x + points[i].x) / 2;
+            ctx.bezierCurveTo(cpx, points[i - 1].y, cpx, points[i].y, points[i].x, points[i].y);
+        }
+    }
+    ctx.lineTo(points[points.length - 1].x, padT + cH);
+    ctx.closePath();
+    ctx.fillStyle = gradient;
+    ctx.fill();
+
+    // 曲线
+    ctx.beginPath();
+    for (var i = 0; i < points.length; i++) {
+        if (i === 0) { ctx.moveTo(points[i].x, points[i].y); }
+        else {
+            var cpx = (points[i - 1].x + points[i].x) / 2;
+            ctx.bezierCurveTo(cpx, points[i - 1].y, cpx, points[i].y, points[i].x, points[i].y);
+        }
+    }
+    ctx.strokeStyle = lineColor;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // 数据点
+    for (var i = 0; i < points.length; i++) {
+        ctx.beginPath();
+        ctx.arc(points[i].x, points[i].y, 4, 0, Math.PI * 2);
+        ctx.fillStyle = dark ? '#111827' : '#fff';
+        ctx.fill();
+        ctx.strokeStyle = lineColor;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        if (counts[i] > 0) {
+            ctx.fillStyle = lineColor;
+            ctx.font = 'bold 11px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(counts[i], points[i].x, points[i].y - 10);
+        }
+    }
+
+    // 绑定 tooltip hover
+    bindChartTooltip(canvas);
+}
+
+function drawEmptyChart() {
+    var canvas = document.getElementById('trendChart');
+    if (!canvas || !canvas.getContext) {
+        console.warn('[Trend] Canvas 不可用，无法绘制空状态');
+        return;
+    }
+    var ctx = canvas.getContext('2d');
+    var dpr = window.devicePixelRatio || 1;
+    var rect = canvas.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) {
+        console.warn('[Trend] Canvas 尺寸异常 (w=' + rect.width + ', h=' + rect.height + ')，延迟重试');
+        setTimeout(function() { drawEmptyChart(); }, 300);
+        return;
+    }
+    canvas.width  = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.scale(dpr, dpr);
+    var dark = isDarkMode();
+    ctx.fillStyle = dark ? '#64748b' : '#999';
+    ctx.font = '14px ' + getComputedStyle(document.body).fontFamily;
+    ctx.textAlign = 'center';
+    ctx.fillText('暂无数据', rect.width / 2, rect.height / 2);
+    _chartPoints = [];
+}
+
+function drawErrorChart(msg) {
+    var canvas = document.getElementById('trendChart');
+    if (!canvas || !canvas.getContext) {
+        console.warn('[Trend] Canvas 不可用，无法绘制错误状态');
+        return;
+    }
+    var ctx = canvas.getContext('2d');
+    var dpr = window.devicePixelRatio || 1;
+    var rect = canvas.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) {
+        console.warn('[Trend] Canvas 尺寸异常 (w=' + rect.width + ', h=' + rect.height + ')，延迟重试');
+        setTimeout(function() { drawErrorChart(msg); }, 300);
+        return;
+    }
+    canvas.width  = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.scale(dpr, dpr);
+    var dark = isDarkMode();
+    ctx.fillStyle = dark ? '#f87171' : '#ff4d4f';
+    ctx.font = '13px ' + getComputedStyle(document.body).fontFamily;
+    ctx.textAlign = 'center';
+    ctx.fillText(msg || '加载失败', rect.width / 2, rect.height / 2);
+    _chartPoints = [];
+}
+
+function bindChartTooltip(canvas) {
+    var tooltip = document.getElementById('chartTooltip');
+    if (!tooltip) return;
+
+    // 移除旧事件
+    var newCanvas = canvas.cloneNode(true);
+    canvas.parentNode.replaceChild(newCanvas, canvas);
+
+    newCanvas.addEventListener('mousemove', function(e) {
+        if (!_chartPoints.length) return;
+        var rect = newCanvas.getBoundingClientRect();
+        var mx = e.clientX - rect.left;
+        var my = e.clientY - rect.top;
+
+        // 找最近的数据点
+        var nearest = null;
+        var minDist = Infinity;
+        for (var i = 0; i < _chartPoints.length; i++) {
+            var dx = mx - _chartPoints[i].x;
+            var dy = my - _chartPoints[i].y;
+            var dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist < minDist) { minDist = dist; nearest = _chartPoints[i]; }
+        }
+
+        if (nearest && minDist < 30) {
+            tooltip.textContent = nearest.date + '  ' + nearest.count + ' 篇';
+            tooltip.style.left = nearest.x + 'px';
+            tooltip.style.top = nearest.y + 'px';
+            tooltip.classList.add('show');
+            newCanvas.style.cursor = 'pointer';
+        } else {
+            tooltip.classList.remove('show');
+            newCanvas.style.cursor = 'crosshair';
+        }
+    });
+
+    newCanvas.addEventListener('mouseleave', function() {
+        tooltip.classList.remove('show');
+    });
+}
+
+// ========== 欢迎信息 ==========
+
+function updateWelcome() {
+    var now = new Date();
+    var hour = now.getHours();
+    var greeting = '';
+    if (hour < 6)       greeting = '夜深了，注意休息';
+    else if (hour < 9)  greeting = '早上好';
+    else if (hour < 12) greeting = '上午好';
+    else if (hour < 14) greeting = '中午好';
+    else if (hour < 18) greeting = '下午好';
+    else                greeting = '晚上好';
+
+    var nickname = localStorage.getItem('admin_nickname') || '管理员';
+    document.getElementById('welcomeTitle').textContent = greeting + '，' + nickname;
+    var avatar = document.getElementById('welcomeAvatar');
+    if (avatar) avatar.textContent = nickname.substring(0, 1);
+
+    var dateStr = now.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+    document.getElementById('welcomeSub').textContent = dateStr + ' · 系统运行正常';
+}
+
+// ========== 刷新控制 ==========
+
+function refreshDashboard() {
+    var btn = document.getElementById('btnRefresh');
+    if (btn) btn.classList.add('spinning');
+
+    // 重新加载所有数据
+    Promise.all([
+        loadStatsAndPending(),
+        loadTrend(),
+        loadLatest(),
+        loadSystem(),
+        loadLogs()
+    ]).then(function() {
+        if (btn) btn.classList.remove('spinning');
+        updateWelcome();
+    }).catch(function() {
+        if (btn) btn.classList.remove('spinning');
+    });
+}
+
+function toggleAutoRefresh() {
+    autoRefreshOn = !autoRefreshOn;
+    var toggle = document.getElementById('autoRefreshToggle');
+
+    if (autoRefreshOn) {
+        toggle.classList.remove('off');
+        // 每60秒自动刷新
+        autoRefreshTimer = setInterval(refreshDashboard, 60000);
+        if (window.parent && window.parent.showToast) {
+            window.parent.showToast('已开启自动刷新（60秒）', 'info', 2000);
+        }
+    } else {
+        toggle.classList.add('off');
+        if (autoRefreshTimer) { clearInterval(autoRefreshTimer); autoRefreshTimer = null; }
+    }
+}
+
+function escHtml(str) {
+    if (!str) return '';
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+}
+
+// ========== 初始化 ==========
+
+document.addEventListener('DOMContentLoaded', function() {
+    initDashboard();
+
+    // 窗口大小变化时重绘图表（使用缓存数据避免重复请求）
+    var resizeTimer;
+    window.addEventListener('resize', function() {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function() {
+            if (chartData) {
+                drawChart(chartData.dates || [], chartData.counts || []);
+            }
+        }, 300);
+    });
+
+    // 页面销毁时清除定时器
+    window.addEventListener('beforeunload', function() {
+        if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+    });
+
+    // 监听父页面的主题变化，重绘图表
+    window.addEventListener('message', function(e) {
+        if (e.data && e.data.type === 'theme_changed' && chartData) {
+            setTimeout(function() {
+                drawChart(chartData.dates || [], chartData.counts || []);
+            }, 200);
+        }
+    });
+});
+</script>
+{/block}

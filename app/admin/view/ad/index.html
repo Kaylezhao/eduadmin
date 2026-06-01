@@ -1,0 +1,565 @@
+{extend name="iframe_layout" /}
+
+{block name="title"}<span data-i18n="ad.ad_manage">广告管理</span>{/block}
+
+{block name="style"}
+<style>
+/* ========== 左侧广告位列表 ========== */
+.ad-position-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px; border-bottom: 1px solid var(--color-border-light);
+    text-decoration: none; color: var(--color-text-base);
+    transition: all var(--transition); cursor: pointer;
+    user-select: none;
+}
+.ad-position-item:last-child { border-bottom: none; }
+.ad-position-item:hover { background: var(--color-bg-hover); color: var(--color-primary); }
+.ad-position-item.active { background: var(--color-primary-bg); color: var(--color-primary); border-left: 3px solid var(--color-primary); }
+.ad-position-item .pos-name { font-weight: 500; font-size: 13.5px; }
+.ad-position-item .pos-desc { font-size: 12px; color: var(--color-text-tertiary); margin-top: 2px; }
+.ad-position-badge { background: var(--color-primary); color: #fff; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 10px; flex-shrink: 0; }
+.ad-position-badge.gray { background: var(--color-bg-hover); color: var(--color-text-secondary); }
+
+/* ========== 右侧预览缩略图 ========== */
+.ad-thumb { width: 88px; height: 52px; object-fit: cover; border-radius: var(--radius-md); border: 1px solid var(--color-border-light); }
+.ad-thumb-placeholder {
+    width: 88px; height: 52px; background: var(--color-bg-hover);
+    border-radius: var(--radius-md); border: 1px solid var(--color-border-light);
+    display: flex; align-items: center; justify-content: center;
+}
+
+/* ========== 操作按钮组 ========== */
+.ad-action-group {
+    display: flex; gap: 6px; flex-wrap: nowrap;
+}
+</style>
+{/block}
+
+{block name="content"}
+<div style="display: grid; grid-template-columns: 260px 1fr; gap: 20px; align-items: start;">
+    <!-- 左侧广告位列表 -->
+    <div class="ant-card" style="margin-bottom:0;">
+        <div style="padding:14px 16px;border-bottom:1px solid var(--color-border-light);font-weight:600;font-size:14px;color:var(--color-text-heading);display:flex;align-items:center;justify-content:space-between;">
+            <span data-i18n="adposition.adposition">广告位</span>
+        </div>
+        <div id="positionList">
+            <a class="ad-position-item active" href="#" onclick="filterByPosition(0,this);return false;">
+                <div><div class="pos-name" data-i18n="ad.all_ads">全部广告</div></div>
+                <span class="ad-position-badge" id="allCountBadge">0</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- 右侧区域 -->
+    <div>
+        <div class="filter-bar">
+            <div class="filter-item">
+                <span class="filter-label">关键词</span>
+                <input type="text" class="form-control form-control-sm" data-i18n-placeholder="ad.search_placeholder" placeholder="搜索标题..." id="searchKeyword" style="min-width:200px;">
+            </div>
+            <div class="filter-actions">
+                <button class="btn btn-primary btn-sm" onclick="loadAds()"><i class="bi bi-search"></i> <span data-i18n="common.search">搜索</span></button>
+                <button class="btn btn-default btn-sm" onclick="resetSearch()"><i class="bi bi-arrow-clockwise"></i> <span data-i18n="common.reset">重置</span></button>
+            </div>
+        </div>
+
+        <!-- 右侧广告列表 -->
+        <div class="ant-card" style="margin-bottom:0;">
+            <div class="ant-card-body" style="padding:0;">
+                <div class="cl-toolbar">
+                    <div class="cl-toolbar-left">
+                        <span style="font-weight:600;font-size:14px;color:var(--color-text-heading);" id="posTitle" data-i18n="ad.all_ads">全部广告</span>
+                        <span style="font-size:13px;color:var(--color-text-secondary);margin-left:12px;">
+                            <span data-i18n="ad.total_count">广告总数</span> <strong id="totalCount" style="color:var(--color-primary);">0</strong>
+                            &nbsp;|&nbsp; <span data-i18n="common.enabled_count">启用中</span> <strong id="activeCount" style="color:var(--color-success);">0</strong>
+                            &nbsp;|&nbsp; <span data-i18n="ad.position_count">广告位数量</span> <strong id="posCount" style="color:var(--color-primary);">0</strong>
+                        </span>
+                    </div>
+                    <div class="cl-toolbar-right">
+                        <button class="btn btn-default btn-sm" onclick="openPositionModal()">
+                            <i class="bi bi-grid-1x2"></i> <span data-i18n="adposition.add_position">添加广告位</span>
+                        </button>
+                        <button class="btn btn-primary btn-sm" onclick="openAddModal()">
+                            <i class="bi bi-plus-lg"></i> <span data-i18n="ad.add_ad">添加广告</span>
+                        </button>
+                        <button class="btn btn-default btn-sm" onclick="loadAds()" title="刷新">
+                            <i class="bi bi-arrow-repeat"></i>
+                        </button>
+                    </div>
+                </div>
+                <table class="table table-hover cl-table" style="margin:0;">
+                    <thead>
+                        <tr>
+                            <th style="width:100px;" data-i18n="ad.preview">预览</th>
+                            <th data-i18n="common.title">标题</th>
+                            <th style="width:80px;" data-i18n="ad.clicks">点击</th>
+                            <th style="width:70px;" data-i18n="common.status">状态</th>
+                            <th style="width:200px;" data-i18n="common.actions">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adTableBody">
+                        <tr><td colspan="5" style="text-align:center;padding:40px;color:#999;">加载中...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="cl-pagination" id="pagination"></div>
+        </div>
+    </div>
+</div>
+
+<!-- 添加/编辑广告弹窗 -->
+<div class="modal fade" id="adModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="adModalTitle" data-i18n="ad.add_ad">添加广告</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="adForm">
+                    <input type="hidden" id="adId">
+                    <div class="mb-3">
+                        <label class="form-label"><span data-i18n="ad.ad_title">广告标题</span> <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="adTitle" required data-i18n-placeholder="ad.title_placeholder" placeholder="请输入广告标题">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label"><span data-i18n="adposition.adposition">广告位</span> <span class="text-danger">*</span></label>
+                        <select class="form-select" id="adPositionId" required>
+                            <option value="" data-i18n="ad.select_position">请选择广告位</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="ad.link_url">链接地址</label>
+                        <input type="text" class="form-control" id="adUrl" data-i18n-placeholder="ad.url_placeholder" placeholder="点击跳转的URL">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="ad.image_url">图片URL</label>
+                        <input type="text" class="form-control" id="adImage" data-i18n-placeholder="ad.image_placeholder" placeholder="广告图片地址">
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" data-i18n="common.sort">排序</label>
+                            <input type="number" class="form-control" id="adSort" value="0" min="0">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" data-i18n="common.status">状态</label>
+                            <select class="form-select" id="adStatus">
+                                <option value="1" data-i18n="common.enabled">启用</option>
+                                <option value="0" data-i18n="common.disabled">禁用</option>
+                            </select>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="saveAd()">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 添加/编辑广告位弹窗 -->
+<div class="modal fade" id="positionModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="posModalTitle">添加广告位</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="posForm">
+                    <input type="hidden" id="posId">
+                    <div class="mb-3">
+                        <label class="form-label">名称 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="posName" required placeholder="如：首页轮播">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">标识 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="posCode" required placeholder="英文字母，如：home_banner">
+                        <div class="form-text">只能包含小写字母、数字、下划线和破折号</div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">宽度 (px) <span class="text-danger">*</span></label>
+                            <input type="number" class="form-control" id="posWidth" required min="1" placeholder="如：1920" value="300">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">高度 (px) <span class="text-danger">*</span></label>
+                            <input type="number" class="form-control" id="posHeight" required min="1" placeholder="如：500" value="250">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">描述</label>
+                        <textarea class="form-control" id="posDesc" rows="2" placeholder="描述该广告位的位置和用途"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">状态</label>
+                        <select class="form-select" id="posStatus">
+                            <option value="1">启用</option>
+                            <option value="0">禁用</option>
+                        </select>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="savePosition()">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+var currentPage = 1;
+var pageSize = 15;
+var currentPosId = 0;
+var positions = [];
+
+// 构建带认证的请求头
+function authHeaders(extra) {
+    var headers = extra || {};
+    var csrf = getCsrfToken();
+    if (csrf) headers['X-CSRF-TOKEN'] = csrf;
+    headers['Accept'] = 'application/json';
+    return headers;
+}
+
+// getToken / getMsg 已由 common.js 提供
+
+// 加载广告位列表
+function loadPositions() {
+    fetch('/admin/ad-position/list', { headers: authHeaders() })
+    .then(function(r) { return r.json(); })
+    .then(function(result) {
+        if (result.code === 200) {
+            positions = result.data.list || [];
+            renderPositions();
+            document.getElementById('posCount').textContent = result.data.total || 0;
+            // 填充弹窗广告位选项
+            var sel = document.getElementById('adPositionId');
+            sel.innerHTML = '<option value="">请选择广告位</option>';
+            for (var i = 0; i < positions.length; i++) {
+                sel.innerHTML += '<option value="' + positions[i].id + '">' + positions[i].name + '</option>';
+            }
+        }
+    })
+    .catch(function() {});
+}
+
+function renderPositions() {
+    var container = document.getElementById('positionList');
+    var html = '<a class="ad-position-item ' + (currentPosId === 0 ? 'active' : '') + '" href="#" onclick="filterByPosition(0,this);return false;">'
+        + '<div><div class="pos-name">全部广告</div></div>'
+        + '<span class="ad-position-badge" id="allCountBadge">' + (document.getElementById('totalCount') ? document.getElementById('totalCount').textContent : '0') + '</span></a>';
+    for (var i = 0; i < positions.length; i++) {
+        var p = positions[i];
+        var statusDot = p.status === 1 ? '<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#10b981;margin-right:6px;"></span>' : '<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#d9d9d9;margin-right:6px;"></span>';
+        html += '<a class="ad-position-item" href="#" onclick="filterByPosition(' + p.id + ',this);return false;">'
+            + '<div style="flex:1;min-width:0;">'
+            + '<div class="pos-name">' + statusDot + p.name
+            + '<span style="float:right;font-size:12px;cursor:pointer;margin-left:8px;" onclick="event.stopPropagation();openEditPositionModal(' + p.id + ')" title="编辑"><i class="bi bi-pencil"></i></span>'
+            + '<span style="float:right;font-size:12px;cursor:pointer;color:#ff4d4f;margin-left:4px;" onclick="event.stopPropagation();deletePosition(' + p.id + ')" title="删除"><i class="bi bi-trash"></i></span>'
+            + '</div>'
+            + '<div class="pos-desc">' + p.code + ' · ' + (p.width || '-') + ' x ' + (p.height || '-') + ' px</div></div>'
+            + '</a>';
+    }
+    container.innerHTML = html;
+}
+
+function filterByPosition(posId, el) {
+    currentPosId = posId;
+    currentPage = 1;
+    document.querySelectorAll('.ad-position-item').forEach(function(a) { a.classList.remove('active'); });
+    if (el) el.classList.add('active');
+    var title = posId === 0 ? '全部广告' : '';
+    for (var i = 0; i < positions.length; i++) {
+        if (positions[i].id == posId) { title = positions[i].name; break; }
+    }
+    document.getElementById('posTitle').textContent = title;
+    loadAds();
+}
+
+function loadAds() {
+    var keyword = document.getElementById('searchKeyword').value;
+    var url = '/admin/ad/list?page=' + currentPage + '&limit=' + pageSize;
+    if (currentPosId) url += '&position_id=' + currentPosId;
+    if (keyword) url += '&keyword=' + encodeURIComponent(keyword);
+
+    fetch(url, { headers: authHeaders() })
+    .then(function(r) { return r.json(); })
+    .then(function(result) {
+        if (result.code === 200) {
+            renderAds(result.data.list || []);
+            renderPagination(result.data.total || 0);
+            document.getElementById('totalCount').textContent = result.data.total || 0;
+            var active = 0;
+            var list = result.data.list || [];
+            for (var i = 0; i < list.length; i++) { if (list[i].status === 1) active++; }
+            document.getElementById('activeCount').textContent = active;
+            renderPositions();
+        } else { showToast(getMsg(result), 'error'); }
+    })
+    .catch(function(e) { showToast('网络错误', 'error'); });
+}
+
+function renderAds(list) {
+    var tbody = document.getElementById('adTableBody');
+    // 更新计数
+    var countEl = document.getElementById('adCountLabel');
+    if (countEl) countEl.textContent = list.length ? '共 ' + list.length + ' 条' : '';
+    if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:48px;"><i class="bi bi-inbox" style="font-size:32px;display:block;margin-bottom:8px;opacity:.25;"></i><span class="text-muted">暂无广告数据</span></td></tr>';
+        return;
+    }
+    var html = '';
+    for (var i = 0; i < list.length; i++) {
+        var item = list[i];
+        var isActive = item.status === 1;
+        var statusToggle = '<div class="form-check form-switch" style="padding:0;min-height:auto;margin:0;display:inline-block;">' +
+            '<input class="form-check-input" type="checkbox" role="switch" style="margin:0;cursor:pointer;" ' + (isActive ? 'checked' : '') + 
+            ' onchange="toggleAdStatus(' + item.id + ', this.checked ? 1 : 0)">' +
+            '</div>';
+        var imgTag = item.image
+            ? '<img class="ad-thumb" src="' + item.image + '" alt="广告">'
+            : '<div class="ad-thumb-placeholder"><i class="bi bi-image" style="color:var(--color-text-tertiary);font-size:20px;"></i></div>';
+        var linkHtml = item.link
+            ? '<span style="font-size:12px;color:var(--color-text-tertiary);">' + item.link + '</span>'
+            : '';
+        html += '<tr>'
+            + '<td>' + imgTag + '</td>'
+            + '<td><span style="font-weight:500;">' + (item.title || '无标题') + '</span>' + (linkHtml ? '<br>' + linkHtml : '') + '</td>'
+            + '<td style="text-align:center;">' + (item.click_count || 0) + '</td>'
+            + '<td style="text-align:center;">' + statusToggle + '</td>'
+            + '<td>'
+            +   '<div class="ad-action-group">'
+            +     '<button class="btn btn-sm btn-outline-primary" onclick="openEditModal(' + item.id + ')"><i class="bi bi-pencil"></i> 编辑</button>'
+            +     '<button class="btn btn-sm btn-outline-danger" onclick="deleteAd(' + item.id + ')"><i class="bi bi-trash"></i> 删除</button>'
+            +   '</div>'
+            + '</td></tr>';
+    }
+    tbody.innerHTML = html;
+}
+
+function renderPagination(total) {
+    var totalPages = Math.ceil(total / pageSize);
+    var container = document.getElementById('pagination');
+    var html = '<span class="cl-pagination-total">共 <strong>' + total + '</strong> 条</span>';
+    html += '<div class="cl-pagination-right">';
+    html += '<nav><ul class="pagination pagination-sm" style="margin:0;">';
+    html += '<li class="page-item ' + (currentPage <= 1 ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + (currentPage - 1) + ')"><i class="bi bi-chevron-left"></i></a></li>';
+    for (var i = 1; i <= totalPages; i++) {
+        if (i === 1 || i === totalPages || (i >= currentPage - 2 && i <= currentPage + 2)) {
+            html += '<li class="page-item ' + (i === currentPage ? 'active' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + i + ')">' + i + '</a></li>';
+        } else if (i === currentPage - 3 || i === currentPage + 3) {
+            html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+        }
+    }
+    html += '<li class="page-item ' + (currentPage >= totalPages ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + (currentPage + 1) + ')"><i class="bi bi-chevron-right"></i></a></li>';
+    html += '</ul></nav>';
+    html += '<select class="cl-page-size" onchange="changePageSize(this.value)">';
+    html += '<option value="15"' + (pageSize === 15 ? ' selected' : '') + '>15 / 页</option>';
+    html += '<option value="30"' + (pageSize === 30 ? ' selected' : '') + '>30 / 页</option>';
+    html += '<option value="50"' + (pageSize === 50 ? ' selected' : '') + '>50 / 页</option>';
+    html += '</select>';
+    html += '</div>';
+    container.innerHTML = html;
+}
+function changePageSize(size) { pageSize = parseInt(size); currentPage = 1; loadAds(); }
+function goPage(p) { currentPage = p; loadAds(); }
+function resetSearch() {
+    document.getElementById('searchKeyword').value = '';
+    currentPage = 1;
+    loadAds();
+}
+
+function openAddModal() {
+    document.getElementById('adForm').reset();
+    document.getElementById('adId').value = '';
+    document.getElementById('adModalTitle').textContent = '添加广告';
+    document.getElementById('adSort').value = 0;
+    openAdModal();
+}
+
+function openEditModal(id) {
+    fetch('/admin/ad/' + id, { headers: authHeaders() })
+    .then(function(r) { return r.json(); })
+    .then(function(result) {
+        if (result.code !== 200) { showToast(getMsg(result), 'error'); return; }
+        var d = result.data;
+        document.getElementById('adId').value = d.id;
+        document.getElementById('adModalTitle').textContent = '编辑广告';
+        document.getElementById('adTitle').value = d.title || '';
+        document.getElementById('adPositionId').value = d.position_id || '';
+        document.getElementById('adUrl').value = d.link || '';
+        document.getElementById('adImage').value = d.image || '';
+        document.getElementById('adSort').value = d.sort || 0;
+        document.getElementById('adStatus').value = d.status != null ? d.status : 1;
+        openAdModal();
+    });
+}
+
+function openAdModal() {
+    var el = document.getElementById('adModal');
+    var m = bootstrap.Modal.getInstance(el) || new bootstrap.Modal(el);
+    m.show();
+}
+
+function saveAd() {
+    var id = document.getElementById('adId').value;
+    var title = document.getElementById('adTitle').value.trim();
+    var positionId = parseInt(document.getElementById('adPositionId').value) || 0;
+    if (!title) { showToast('请输入广告标题', 'error'); return; }
+    if (!positionId) { showToast('请选择广告位', 'error'); return; }
+
+    var data = {
+        title: title,
+        position_id: positionId,
+        url: document.getElementById('adUrl').value.trim(),
+        image: document.getElementById('adImage').value.trim(),
+        sort: parseInt(document.getElementById('adSort').value) || 0,
+        status: parseInt(document.getElementById('adStatus').value)
+    };
+
+    var url = id ? '/admin/ad/' + id : '/admin/ad';
+    fetch(url, {
+        method: id ? 'PUT' : 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(data)
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast(id ? '更新成功' : '创建成功', 'success');
+            var m = bootstrap.Modal.getInstance(document.getElementById('adModal'));
+            if (m) m.hide();
+            loadAds();
+        } else { showToast(getMsg(result), 'error'); }
+    });
+}
+
+function toggleAdStatus(id, status) {
+    fetch('/admin/ad/' + id, {
+        method: 'PUT',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ status: status })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(result) {
+        if (result.code === 200) { showToast((status ? '启用' : '停用') + '成功', 'success'); }
+        else { showToast(getMsg(result), 'error'); loadAds(); }
+    })
+    .catch(function() { showToast('网络错误', 'error'); loadAds(); });
+}
+
+function deleteAd(id) {
+    if (!confirm('确定要删除该广告吗？')) return;
+    fetch('/admin/ad/' + id, { method: 'DELETE', headers: authHeaders() })
+    .then(function(r) { return r.json(); })
+    .then(function(result) {
+        if (result.code === 200) { showToast('删除成功', 'success'); loadAds(); }
+        else { showToast(getMsg(result), 'error'); }
+    });
+}
+
+function openPositionModal(posId) {
+    document.getElementById('posForm').reset();
+    document.getElementById('posId').value = '';
+    document.getElementById('posModalTitle').textContent = '添加广告位';
+    document.getElementById('posWidth').value = 300;
+    document.getElementById('posHeight').value = 250;
+    document.getElementById('posCode').removeAttribute('disabled');
+    openPosModal();
+}
+
+function openEditPositionModal(id) {
+    fetch('/admin/ad-position/' + id, { headers: authHeaders() })
+    .then(function(r) { return r.json(); })
+    .then(function(result) {
+        if (result.code !== 200) { showToast(getMsg(result), 'error'); return; }
+        var d = result.data;
+        document.getElementById('posId').value = d.id;
+        document.getElementById('posModalTitle').textContent = '编辑广告位';
+        document.getElementById('posName').value = d.name || '';
+        document.getElementById('posCode').value = d.code || '';
+        document.getElementById('posWidth').value = d.width || '';
+        document.getElementById('posHeight').value = d.height || '';
+        document.getElementById('posDesc').value = d.description || '';
+        document.getElementById('posStatus').value = d.status != null ? d.status : 1;
+        document.getElementById('posCode').setAttribute('disabled', 'disabled');
+        openPosModal();
+    });
+}
+
+function openPosModal() {
+    var el = document.getElementById('positionModal');
+    var m = bootstrap.Modal.getInstance(el) || new bootstrap.Modal(el);
+    m.show();
+}
+
+function savePosition() {
+    var id = document.getElementById('posId').value;
+    var name = document.getElementById('posName').value.trim();
+    var code = document.getElementById('posCode').value.trim();
+    var width = parseInt(document.getElementById('posWidth').value) || 0;
+    var height = parseInt(document.getElementById('posHeight').value) || 0;
+    var description = document.getElementById('posDesc').value.trim();
+    var status = parseInt(document.getElementById('posStatus').value);
+
+    if (!name) { showToast('请输入广告位名称', 'error'); return; }
+    if (!code) { showToast('请输入广告位标识', 'error'); return; }
+    if (!width) { showToast('请输入宽度', 'error'); return; }
+    if (!height) { showToast('请输入高度', 'error'); return; }
+
+    var data = { name: name, code: code, width: width, height: height, description: description, status: status };
+
+    var url = id ? '/admin/ad-position/' + id : '/admin/ad-position';
+    var method = id ? 'PUT' : 'POST';
+
+    fetch(url, {
+        method: method,
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(data)
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast(id ? '更新成功' : '创建成功', 'success');
+            var m = bootstrap.Modal.getInstance(document.getElementById('positionModal'));
+            if (m) m.hide();
+            loadPositions();
+        } else { showToast(getMsg(result), 'error'); }
+    });
+}
+
+function deletePosition(id) {
+    var posName = '';
+    for (var i = 0; i < positions.length; i++) {
+        if (positions[i].id == id) { posName = positions[i].name; break; }
+    }
+    if (!confirm('确定要删除广告位"' + posName + '"吗？')) return;
+
+    fetch('/admin/ad-position/' + id, {
+        method: 'DELETE',
+        headers: authHeaders()
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast('删除成功', 'success');
+            if (currentPosId == id) { currentPosId = 0; document.getElementById('posTitle').textContent = '全部广告'; loadAds(); }
+            loadPositions();
+        } else { showToast(getMsg(result), 'error'); }
+    });
+}
+
+// showToast 已由 common.js 提供
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadPositions();
+    loadAds();
+});
+</script>
+{/block}

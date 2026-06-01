@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>账号设置 - EduAdmin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="/static/admin/css/common.css?v=<?php echo filemtime(app()->getRootPath().'public/static/admin/css/common.css'); ?>" rel="stylesheet">
+    <style>
+        /* ========== Design Tokens (same as profile page) ========== */
+        :root {
+            --p-primary:        #3b82f6;
+            --p-primary-hover:  #2563eb;
+            --p-primary-active: #1d4ed8;
+            --p-primary-bg:     #eff6ff;
+            --p-primary-border: #bfdbfe;
+            --p-bg-page:        #f0f2f5;
+            --p-bg-card:        #ffffff;
+            --p-bg-hover:       #f5f7fa;
+            --p-bg-elevated:    #ffffff;
+            --p-text:           #1d2129;
+            --p-text-secondary: #4e5969;
+            --p-text-tertiary:  #86909c;
+            --p-text-heading:   #0f172a;
+            --p-border:         #e5e8ef;
+            --p-border-light:   #f0f2f5;
+            --p-success:        #00b96b;
+            --p-warning:        #faad14;
+            --p-error:          #ff4d4f;
+            --p-radius-sm:      6px;
+            --p-radius-md:      8px;
+            --p-radius-lg:      12px;
+            --p-radius-xl:      16px;
+            --p-shadow-sm:      0 1px 2px rgba(0,0,0,.04);
+            --p-shadow-md:      0 4px 12px rgba(0,0,0,.06);
+            --p-shadow-lg:      0 8px 24px rgba(0,0,0,.08);
+            --p-font:           'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            --p-transition:     .2s cubic-bezier(.4,0,.2,1);
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: var(--p-font);
+            background: var(--p-bg-page);
+            color: var(--p-text);
+            font-size: 14px;
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ========== Page Header ========== */
+        .page-header {
+            background: var(--p-bg-card);
+            border-radius: var(--p-radius-lg);
+            padding: 20px 28px;
+            margin-bottom: 20px;
+            box-shadow: var(--p-shadow-sm);
+            border: 1px solid var(--p-border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .page-header-left h1 {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--p-text-heading);
+            margin: 0 0 2px;
+        }
+        .page-header-left p {
+            font-size: 13px;
+            color: var(--p-text-tertiary);
+            margin: 0;
+        }
+
+        /* ========== Layout: Sidebar + Content ========== */
+        .settings-layout {
+            display: grid;
+            grid-template-columns: 240px 1fr;
+            gap: 0;
+            min-height: 480px;
+            background: var(--p-bg-card);
+            border-radius: var(--p-radius-xl);
+            border: 1px solid var(--p-border);
+            overflow: hidden;
+            box-shadow: var(--p-shadow-sm);
+        }
+
+        /* ========== Sidebar ========== */
+        .settings-sidebar {
+            border-right: 1px solid var(--p-border);
+            padding: 16px 0;
+            background: var(--p-bg-hover);
+        }
+        .settings-nav-title {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: .8px;
+            color: var(--p-text-tertiary);
+            padding: 8px 24px 12px;
+        }
+        .settings-nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 24px;
+            color: var(--p-text-secondary);
+            text-decoration: none;
+            border: none;
+            background: none;
+            width: 100%;
+            text-align: left;
+            cursor: pointer;
+            font-size: 14px;
+            font-family: var(--p-font);
+            font-weight: 500;
+            transition: all var(--p-transition);
+            position: relative;
+        }
+        .settings-nav-item::before {
+            content: '';
+            position: absolute;
+            left: 0; top: 8px; bottom: 8px;
+            width: 3px;
+            border-radius: 0 3px 3px 0;
+            background: transparent;
+            transition: background var(--p-transition);
+        }
+        .settings-nav-item i { font-size: 18px; width: 22px; text-align: center; }
+        .settings-nav-item:hover { color: var(--p-primary); background: rgba(59,130,246,.04); }
+        .settings-nav-item.active {
+            color: var(--p-primary);
+            background: rgba(59,130,246,.06);
+            font-weight: 600;
+        }
+        .settings-nav-item.active::before { background: var(--p-primary); }
+
+        /* ========== Content Area ========== */
+        .settings-content { display: none; padding: 32px; }
+        .settings-content.active { display: block; }
+
+        .settings-content h3 {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--p-text-heading);
+            margin: 0 0 6px;
+        }
+        .settings-content > p.desc {
+            font-size: 13px;
+            color: var(--p-text-tertiary);
+            margin: 0 0 28px;
+        }
+
+        /* ========== Form ========== */
+        .form-group { margin-bottom: 20px; }
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--p-text-secondary);
+            margin-bottom: 6px;
+        }
+        .form-control {
+            border-radius: var(--p-radius-sm);
+            border: 1px solid var(--p-border);
+            font-size: 14px;
+            padding: 9px 12px;
+            transition: border-color var(--p-transition), box-shadow var(--p-transition);
+            font-family: var(--p-font);
+            max-width: 420px;
+        }
+        .form-control:focus {
+            border-color: var(--p-primary);
+                box-shadow: 0 0 0 3px rgba(59,130,246,.12);
+            outline: none;
+        }
+        .form-hint {
+            font-size: 12px;
+            color: var(--p-text-tertiary);
+            margin-top: 4px;
+        }
+
+        /* ========== Button ========== */
+        .btn-primary {
+            background: var(--p-primary);
+            border-color: var(--p-primary);
+            border-radius: var(--p-radius-sm);
+            font-weight: 500;
+            padding: 9px 24px;
+            font-size: 14px;
+            font-family: var(--p-font);
+            transition: all var(--p-transition);
+        }
+        .btn-primary:hover {
+            background: var(--p-primary-hover);
+            border-color: var(--p-primary-hover);
+                box-shadow: 0 2px 8px rgba(59,130,246,.25);
+        }
+        .btn-primary:disabled {
+            background: var(--p-primary);
+            border-color: var(--p-primary);
+            opacity: .65;
+        }
+
+        /* ========== Login Log List ========== */
+        .log-list { max-height: 400px; overflow-y: auto; }
+        .log-item {
+            display: grid;
+            grid-template-columns: 150px 130px 1fr 70px;
+            align-items: center;
+            gap: 16px;
+            padding: 14px 0;
+            border-bottom: 1px solid var(--p-border-light);
+            font-size: 13px;
+        }
+        .log-item:last-child { border-bottom: none; }
+        .log-time {
+            color: var(--p-text-tertiary);
+            font-size: 12px;
+            white-space: nowrap;
+        }
+        .log-ip {
+            color: var(--p-text-secondary);
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-size: 12px;
+        }
+        .log-action { color: var(--p-text); font-weight: 500; }
+        .log-tag {
+            font-size: 11px;
+            padding: 3px 10px;
+            border-radius: 10px;
+            font-weight: 600;
+            white-space: nowrap;
+            text-align: center;
+        }
+        .log-tag.success { background: #e6f9f0; color: #00b96b; }
+        .log-tag.fail    { background: #fff1f0; color: #ff4d4f; }
+        [data-bs-theme="dark"] .log-tag.success { background: #0d3326; }
+        [data-bs-theme="dark"] .log-tag.fail    { background: #3d1414; }
+
+        /* ========== Empty State ========== */
+        .empty-state {
+            text-align: center;
+            padding: 48px 20px;
+            color: var(--p-text-tertiary);
+        }
+        .empty-state-icon {
+            width: 64px; height: 64px;
+            margin: 0 auto 16px;
+            border-radius: 50%;
+            background: var(--p-bg-hover);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 28px;
+            color: var(--p-text-tertiary);
+        }
+        .empty-state h4 {
+            font-size: 15px;
+            color: var(--p-text-secondary);
+            margin: 0 0 4px;
+            font-weight: 500;
+        }
+        .empty-state p {
+            font-size: 13px;
+            margin: 0;
+        }
+
+        /* ========== Loading ========== */
+        .loading-state {
+            text-align: center;
+            padding: 40px;
+        }
+        .loading-dots {
+            display: flex; gap: 6px; justify-content: center;
+        }
+        .loading-dots span {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: var(--p-primary);
+            animation: dotBounce 1.4s ease infinite both;
+        }
+        .loading-dots span:nth-child(1) { animation-delay: -.32s; }
+        .loading-dots span:nth-child(2) { animation-delay: -.16s; }
+        @keyframes dotBounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+
+        /* ========== Toast ========== */
+        .toast-container {
+            position: fixed; top: 20px; right: 20px; z-index: 9999;
+        }
+        .custom-toast {
+            padding: 12px 20px;
+            border-radius: var(--p-radius-sm);
+            color: #fff;
+            font-size: 14px;
+            margin-bottom: 8px;
+            box-shadow: var(--p-shadow-lg);
+            animation: slideIn .3s ease;
+            display: flex; align-items: center; gap: 8px;
+            font-family: var(--p-font);
+        }
+        .custom-toast.success { background: var(--p-success); }
+        .custom-toast.error   { background: var(--p-error); }
+        .custom-toast.warning { background: var(--p-warning); color: #1d2129; }
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to   { transform: translateX(0); opacity: 1; }
+        }
+
+        /* ========== Dark Mode ========== */
+        [data-bs-theme="dark"] {
+            --p-primary:        #60a5fa;
+            --p-primary-hover:  #93c5fd;
+            --p-primary-active: #60a5fa;
+            --p-primary-bg:     #1e293b;
+            --p-primary-border: #334155;
+            --p-bg-page:        #0b1121;
+            --p-bg-card:        #111827;
+            --p-bg-hover:       #1a2332;
+            --p-bg-elevated:    #1a2332;
+            --p-text:           #e2e8f0;
+            --p-text-secondary: #94a3b8;
+            --p-text-tertiary:  #64748b;
+            --p-text-heading:   #f1f5f9;
+            --p-border:         #1e293b;
+            --p-border-light:   #1a2332;
+        }
+
+        /* ========== Responsive ========== */
+        @media (max-width: 768px) {
+            .settings-layout { grid-template-columns: 1fr; }
+            .settings-sidebar {
+                display: flex;
+                border-right: none;
+                border-bottom: 1px solid var(--p-border);
+                padding: 8px 12px;
+                gap: 4px;
+                overflow-x: auto;
+            }
+            .settings-nav-title { display: none; }
+            .settings-nav-item {
+                padding: 10px 16px;
+                white-space: nowrap;
+                flex-shrink: 0;
+                font-size: 13px;
+            }
+            .settings-nav-item::before {
+                left: 8px; right: 8px; top: auto;
+                bottom: 0; width: auto; height: 3px;
+                border-radius: 3px 3px 0 0;
+            }
+            .settings-content { padding: 20px 16px; }
+            .log-item { grid-template-columns: 1fr 1fr; gap: 6px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Settings Layout -->
+<div class="settings-layout">
+    <!-- Sidebar -->
+    <div class="settings-sidebar">
+        <div class="settings-nav-title" data-i18n="account.security_settings">安全设置</div>
+        <button class="settings-nav-item active" data-tab="password">
+            <i class="bi bi-shield-lock"></i> <span data-i18n="account.change_password">修改密码</span>
+        </button>
+        <button class="settings-nav-item" data-tab="security">
+            <i class="bi bi-shield-check"></i> <span data-i18n="account.login_log">登录日志</span>
+        </button>
+    </div>
+
+    <!-- Tab: Password -->
+    <div class="settings-content active" id="tab-password">
+        <h3 data-i18n="account.change_password">修改密码</h3>
+        <p class="desc" data-i18n="account.password_desc">定期修改密码有助于保护账号安全。新密码长度至少 6 位。</p>
+        <div class="form-group">
+            <label data-i18n="account.current_password">当前密码</label>
+            <input type="password" class="form-control" id="old-password" data-i18n-placeholder="account.current_password_placeholder" placeholder="请输入当前密码" autocomplete="current-password">
+        </div>
+        <div class="form-group">
+            <label data-i18n="account.new_password">新密码</label>
+            <input type="password" class="form-control" id="new-password" data-i18n-placeholder="account.new_password_placeholder" placeholder="请输入新密码" autocomplete="new-password">
+            <div class="form-hint" data-i18n="account.password_hint">至少 6 位，建议包含大小写字母和数字</div>
+        </div>
+        <div class="form-group">
+            <label data-i18n="account.confirm_password">确认新密码</label>
+            <input type="password" class="form-control" id="confirm-password" data-i18n-placeholder="account.confirm_password_placeholder" placeholder="请再次输入新密码" autocomplete="new-password">
+        </div>
+        <button class="btn btn-primary" id="btnChangePwd" onclick="changePassword()">
+            <i class="bi bi-check-lg"></i> <span data-i18n="account.confirm_change">确认修改</span>
+        </button>
+    </div>
+
+    <!-- Tab: Security Log -->
+    <div class="settings-content" id="tab-security">
+        <h3 data-i18n="account.login_log">登录日志</h3>
+        <p class="desc" data-i18n="account.login_log_desc">最近 20 条登录记录，帮助您监控账号安全。</p>
+        <div id="log-container">
+            <div class="loading-state">
+                <div class="loading-dots"><span></span><span></span><span></span></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/static/admin/js/common.js?v=<?php echo filemtime(app()->getRootPath().'public/static/admin/js/common.js'); ?>"></script>
+<script src="/static/admin/js/app.js?v=<?php echo filemtime(app()->getRootPath().'public/static/admin/js/app.js'); ?>"></script>
+<script>
+'use strict';
+
+// 构建带认证的请求头
+function authHeaders(extra) {
+    var headers = extra || {};
+    var csrf = getCsrfToken();
+    if (csrf) headers['X-CSRF-TOKEN'] = csrf;
+    headers['Accept'] = 'application/json';
+    return headers;
+}
+
+// ===== Toast =====
+function showToast(msg, type) {
+    type = type || 'success';
+    if (type === 'danger') type = 'error';
+    var iconMap = { success: 'bi-check-circle-fill', error: 'bi-x-circle-fill', warning: 'bi-exclamation-triangle-fill' };
+    var icon = iconMap[type] || 'bi-info-circle-fill';
+    var container = document.getElementById('toastContainer');
+    var toast = document.createElement('div');
+    toast.className = 'custom-toast ' + type;
+    toast.innerHTML = '<i class="bi ' + icon + '"></i> ' + msg;
+    container.appendChild(toast);
+    setTimeout(function() { toast.style.opacity = '0'; toast.style.transition = 'opacity .3s'; }, 2500);
+    setTimeout(function() { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 3000);
+}
+
+// ===== Tab Switching =====
+document.querySelectorAll('.settings-nav-item').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+        document.querySelectorAll('.settings-nav-item').forEach(function(b) { b.classList.remove('active'); });
+        document.querySelectorAll('.settings-content').forEach(function(p) { p.classList.remove('active'); });
+        btn.classList.add('active');
+        var tab = btn.dataset.tab;
+        document.getElementById('tab-' + tab).classList.add('active');
+        if (tab === 'security') { loadLoginLogs(); }
+    });
+});
+
+// ===== Change Password =====
+function changePassword() {
+    var btn = document.getElementById('btnChangePwd');
+    var oldPwd = document.getElementById('old-password').value;
+    var newPwd = document.getElementById('new-password').value;
+    var confirmPwd = document.getElementById('confirm-password').value;
+
+    if (!oldPwd || !newPwd || !confirmPwd) { showToast('请填写完整密码信息', 'warning'); return; }
+    if (newPwd.length < 6) { showToast('新密码至少6位', 'warning'); return; }
+    if (newPwd !== confirmPwd) { showToast('两次输入的密码不一致', 'danger'); return; }
+    if (oldPwd === newPwd) { showToast('新密码不能与旧密码相同', 'warning'); return; }
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> 修改中...';
+
+    adminFetch('/admin/user/password', {
+        method: 'POST',
+        body: JSON.stringify({ old_password: oldPwd, new_password: newPwd, confirm_password: confirmPwd })
+    }).then(function(res) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-check-lg"></i> 确认修改';
+        if (res.code === 200) {
+            showToast('密码修改成功，请重新登录');
+            setTimeout(function() { doLogout(); }, 1500);
+        } else {
+            showToast(res.message || '修改失败', 'danger');
+        }
+    }).catch(function() {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-check-lg"></i> 确认修改';
+        showToast('网络错误', 'danger');
+    });
+}
+
+// ===== Load Login Logs =====
+function loadLoginLogs() {
+    var container = document.getElementById('log-container');
+    container.innerHTML = '<div class="loading-state"><div class="loading-dots"><span></span><span></span><span></span></div></div>';
+
+    adminFetch('/admin/log?admin_id=current&type=login&page=1&page_size=20')
+    .then(function(res) {
+        if (res.code === 200 && res.data && res.data.list && res.data.list.length > 0) {
+            var html = '<div class="log-list">';
+            res.data.list.forEach(function(log) {
+                var tagCls = log.status === 1 ? 'success' : 'fail';
+                var tagTxt = log.status === 1 ? '成功' : '失败';
+                html += '<div class="log-item">';
+                html += '<span class="log-time">' + escHtml(log.create_time || '-') + '</span>';
+                html += '<span class="log-ip">' + escHtml(log.ip || '-') + '</span>';
+                html += '<span class="log-action">' + escHtml(log.action || log.title || '登录') + '</span>';
+                html += '<span class="log-tag ' + tagCls + '">' + tagTxt + '</span>';
+                html += '</div>';
+            });
+            html += '</div>';
+            container.innerHTML = html;
+        } else {
+            container.innerHTML = '<div class="empty-state"><div class="empty-state-icon"><i class="bi bi-shield-check"></i></div><h4>暂无登录日志</h4><p>您的登录记录将显示在这里</p></div>';
+        }
+    }).catch(function() {
+        container.innerHTML = '<div class="empty-state"><div class="empty-state-icon"><i class="bi bi-exclamation-circle"></i></div><h4>加载失败</h4><p>请检查网络连接后重试</p></div>';
+    });
+}
+
+function escHtml(str) {
+    if (!str) return '';
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ===== Logout =====
+function doLogout() {
+    fetch('/admin/logout', {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' })
+    }).catch(function() {});
+    try { parent.location.href = '/admin/login'; }
+    catch(e) { window.location.href = '/admin/login'; }
+}
+</script>
+</body>
+</html>

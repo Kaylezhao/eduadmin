@@ -1,0 +1,959 @@
+{extend name="iframe_layout" /}
+
+{block name="title"}通知管理{/block}
+
+{block name="style"}
+<style>
+/* ===== 通知管理专属样式 ===== */
+
+/* 通知列表行样式 */
+.notif-row { transition: background var(--transition); }
+.notif-row.unread {
+    background: var(--color-primary-bg);
+    border-left: 3px solid var(--color-primary) !important;
+}
+.notif-row.unread td:first-child { padding-left: 11px; }
+.notif-row:hover { background: var(--color-bg-hover) !important; }
+.notif-row.unread:hover { background: #dde4ff !important; }
+[data-bs-theme="dark"] .notif-row.unread { background: #1a2540; }
+[data-bs-theme="dark"] .notif-row.unread:hover { background: #1f2d4a !important; }
+
+/* 类型图标圆圈 */
+.type-dot {
+    width: 36px; height: 36px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 16px; flex-shrink: 0;
+}
+.type-dot.system  { background: #eff6ff; color: #3b82f6; }
+.type-dot.comment { background: #ecfdf5; color: #10b981; }
+.type-dot.login   { background: #fffbeb; color: #f59e0b; }
+.type-dot.content { background: #f5f3ff; color: #7c3aed; }
+[data-bs-theme="dark"] .type-dot.system  { background: #1e293b; color: #60a5fa; }
+[data-bs-theme="dark"] .type-dot.comment { background: #064e3b; color: #34d399; }
+[data-bs-theme="dark"] .type-dot.login   { background: #78350f; color: #fbbf24; }
+[data-bs-theme="dark"] .type-dot.content { background: #3b1f6e; color: #a78bfa; }
+
+/* 未读小圆点 */
+.unread-dot {
+    display: inline-block; width: 7px; height: 7px;
+    border-radius: 50%; background: var(--color-primary);
+    margin-right: 6px; vertical-align: middle;
+    flex-shrink: 0;
+}
+
+/* 标题行 */
+.notif-title {
+    font-weight: 500; color: var(--color-text-heading);
+    display: flex; align-items: center; gap: 6px;
+    margin-bottom: 3px; line-height: 1.4;
+}
+.notif-row.unread .notif-title { font-weight: 600; }
+
+/* 内容预览 */
+.notif-preview {
+    font-size: 12.5px; color: var(--color-text-secondary);
+    max-width: 520px; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap;
+    line-height: 1.4;
+}
+
+/* 时间文本 */
+.notif-time {
+    font-size: 12px; color: var(--color-text-secondary);
+    white-space: nowrap;
+}
+
+/* 快捷筛选标签 */
+.quick-filters {
+    display: flex; gap: 4px;
+}
+.filter-pill {
+    padding: 4px 12px; font-size: 12px; font-weight: 500;
+    border-radius: 20px; border: 1px solid var(--color-border);
+    background: var(--color-bg-container); color: var(--color-text-secondary);
+    cursor: pointer; transition: all var(--transition);
+    white-space: nowrap; user-select: none;
+    font-family: var(--font);
+}
+.filter-pill:hover {
+    border-color: var(--color-primary); color: var(--color-primary);
+    background: var(--color-primary-bg);
+}
+.filter-pill.active {
+    background: var(--color-primary); color: #fff;
+    border-color: var(--color-primary);
+}
+
+/* 批量操作栏 */
+.batch-bar {
+    display: none; align-items: center; gap: 10px;
+    padding: 10px 18px; background: var(--color-primary-bg);
+    border-bottom: 1px solid var(--color-primary-border);
+}
+.batch-bar.show { display: flex; }
+.batch-bar .batch-count {
+    font-size: 13px; font-weight: 500; color: var(--color-primary);
+    flex: 1;
+}
+
+/* 操作按钮组 - 统一使用 .action-group（iframe_layout 定义） */
+
+/* 发送弹窗 - 类型选择卡片 */
+.type-selector {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+}
+.type-option {
+    padding: 10px 12px; border: 2px solid var(--color-border);
+    border-radius: var(--radius-md); cursor: pointer;
+    display: flex; align-items: center; gap: 8px;
+    transition: all var(--transition); font-size: 13px;
+    background: var(--color-bg-container);
+}
+.type-option:hover { border-color: var(--color-primary-border); background: var(--color-primary-bg); }
+.type-option.selected { border-color: var(--color-primary); background: var(--color-primary-bg); }
+.type-option .type-radio {
+    width: 18px; height: 18px; border-radius: 50%;
+    border: 2px solid var(--color-border); flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    transition: all var(--transition);
+}
+.type-option.selected .type-radio {
+    border-color: var(--color-primary); background: var(--color-primary);
+}
+.type-option.selected .type-radio::after {
+    content: ''; width: 6px; height: 6px; border-radius: 50%;
+    background: #fff;
+}
+
+/* 通知详情弹窗 */
+.detail-meta {
+    display: flex; gap: 16px; flex-wrap: wrap;
+    padding: 12px 16px; background: var(--color-bg-hover);
+    border-radius: var(--radius-md); margin-bottom: 16px;
+    font-size: 12.5px;
+}
+.detail-meta-item {
+    display: flex; align-items: center; gap: 5px;
+    color: var(--color-text-secondary);
+}
+.detail-meta-item i { font-size: 14px; opacity: .7; }
+.detail-content {
+    padding: 16px; background: var(--color-bg-hover);
+    border-radius: var(--radius-md); font-size: 14px;
+    line-height: 1.7; color: var(--color-text-base);
+    min-height: 60px; word-break: break-word;
+}
+
+/* 响应式 */
+@media (max-width: 767px) {
+    .notif-preview { max-width: 200px; }
+    .quick-filters { flex-wrap: wrap; }
+    .type-selector { grid-template-columns: 1fr; }
+    .batch-bar { flex-wrap: wrap; }
+}
+</style>
+{/block}
+
+{block name="content"}
+<!-- 数据表格 -->
+<div class="ant-card">
+    <div class="ant-card-head">
+        <div class="ant-card-title" data-i18n="notification.notification_list">通知列表</div>
+        <div class="ant-card-extra">
+            <span style="font-size:12px;color:var(--color-text-secondary);margin-right:8px;">
+                <span data-i18n="notification.total_count">总数</span> <strong id="totalCount" style="color:var(--color-primary);">0</strong>
+                &nbsp;|&nbsp; <span data-i18n="notification.unread_count">未读</span> <strong id="unreadCount" style="color:var(--color-warning);">0</strong>
+                &nbsp;|&nbsp; <span data-i18n="notification.read_count">已读</span> <strong id="readCount" style="color:var(--color-success);">0</strong>
+            </span>
+            <!-- 快捷筛选标签 -->
+            <div class="quick-filters">
+                <span class="filter-pill active" data-type="" data-read="" onclick="switchFilter('','')" data-i18n="common.all">全部</span>
+                <span class="filter-pill" data-type="system" data-read="" onclick="switchFilter('system','')" data-i18n="notification.type_system">
+                    <i class="bi bi-info-circle"></i> 系统
+                </span>
+                <span class="filter-pill" data-type="comment" data-read="" onclick="switchFilter('comment','')" data-i18n="notification.type_comment">
+                    <i class="bi bi-chat-dots"></i> 评论
+                </span>
+                <span class="filter-pill" data-type="content" data-read="" onclick="switchFilter('content','')" data-i18n="notification.type_content">
+                    <i class="bi bi-journal-text"></i> 内容
+                </span>
+                <span class="filter-pill" data-type="login" data-read="" onclick="switchFilter('login','')" data-i18n="notification.type_login">
+                    <i class="bi bi-shield-check"></i> 登录
+                </span>
+            </div>
+            <div style="width:1px;height:26px;background:var(--color-border);margin:0 4px;flex-shrink:0;"></div>
+            <!-- 已读/未读切换 -->
+            <select class="form-select form-select-sm" id="filterRead" style="width:110px;" onchange="onReadFilterChange()">
+                <option value="" data-i18n="notification.all_status">全部状态</option>
+                <option value="0" data-i18n="notification.unread">未读</option>
+                <option value="1" data-i18n="notification.read">已读</option>
+            </select>
+            <button class="btn btn-default btn-sm" onclick="markAllRead()" data-i18n="notification.mark_all_read">
+                <i class="bi bi-check2-all"></i> 全部已读
+            </button>
+            <span id="headerActions"></span>
+            <button class="btn btn-default btn-sm" onclick="resetFilter()" data-i18n="common.reset">
+                <i class="bi bi-arrow-clockwise"></i> 重置
+            </button>
+        </div>
+    </div>
+    <!-- 批量操作栏 -->
+    <div class="batch-bar" id="batchBar">
+        <span class="batch-count" id="batchCount">已选 0 项</span>
+        <button class="btn btn-default btn-sm" onclick="batchMarkRead()" data-i18n="notification.mark_read"><i class="bi bi-check2"></i> 标记已读</button>
+        <button class="btn btn-sm btn-outline-danger" onclick="batchDelete()" data-i18n="common.delete"><i class="bi bi-trash"></i> 删除</button>
+        <button class="btn btn-default btn-sm" onclick="clearSelection()" data-i18n="notification.cancel_selection">取消选择</button>
+    </div>
+    <div class="ant-card-body" style="padding:0;">
+        <table class="table table-hover cl-table" style="margin:0;">
+            <thead>
+                <tr>
+                    <th style="width:40px;">
+                        <input type="checkbox" class="form-check-input" id="selectAll" onchange="toggleSelectAll(this)" style="margin:0;">
+                    </th>
+                    <th style="width:52px;" data-i18n="notification.column_type">类型</th>
+                    <th data-i18n="notification.column_info">通知信息</th>
+                    <th style="width:140px;" data-i18n="notification.column_time">发送时间</th>
+                    <th style="width:100px;" data-i18n="common.operation">操作</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                <tr><td colspan="5" style="text-align:center;padding:48px 20px;"><div style="display:inline-block;width:64px;height:64px;line-height:64px;border-radius:50%;background:var(--color-bg-hover);margin-bottom:12px;"><i class="bi bi-hourglass-split" style="font-size:26px;color:var(--color-text-tertiary);"></i></div><p style="color:var(--color-text-secondary);font-size:13px;margin:0;">加载中...</p></td></tr>
+            </tbody>
+        </table>
+        <div class="cl-pagination" id="pagination"></div>
+    </div>
+</div>
+
+<!-- 通知详情弹窗 -->
+<div class="modal fade" id="detailModal" tabindex="-1" style="display:none;">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="detailTitle" data-i18n="notification.notification_detail">通知详情</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" style="padding:20px 24px;">
+                <div class="detail-meta">
+                    <div class="detail-meta-item"><i class="bi bi-tag"></i> <span id="detailType">-</span></div>
+                    <div class="detail-meta-item"><i class="bi bi-clock"></i> <span id="detailTime">-</span></div>
+                    <div class="detail-meta-item"><i class="bi bi-eye"></i> <span id="detailStatus">-</span></div>
+                </div>
+                <div class="detail-content" id="detailContent">-</div>
+            </div>
+            <div class="modal-footer" style="justify-content:space-between;">
+                <div>
+                    <a href="#" id="detailLink" class="btn btn-sm btn-outline-primary" style="display:none;" target="_top" data-i18n="notification.view_related">
+                        <i class="bi bi-box-arrow-up-right"></i> 查看关联页面
+                    </a>
+                </div>
+                <div>
+                    <button type="button" class="btn btn-default btn-sm" data-bs-dismiss="modal" data-i18n="common.close">关闭</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" id="detailDeleteBtn" onclick="deleteDetailNotif()" data-i18n="common.delete">
+                        <i class="bi bi-trash"></i> 删除
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 发送通知弹窗 -->
+<div class="modal fade" id="sendModal" tabindex="-1" style="display:none;">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" data-i18n="notification.send_notification"><i class="bi bi-send"></i> 发送通知</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" style="padding:20px 24px;">
+                <!-- 基本信息区 -->
+                <div class="form-section-title"><i class="bi bi-info-circle"></i> 基本信息</div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label" data-i18n="notification.recipient">接收人</label>
+                        <select class="form-select" id="sendAdminId">
+                            <option value="0" data-i18n="notification.all_admins">全体管理员</option>
+                        </select>
+                        <div class="form-text" data-i18n="notification.all_admins_hint">选择"全体管理员"将向所有管理员发送通知</div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label" data-i18n="notification.notification_type">通知类型</label>
+                        <div class="type-selector">
+                            <div class="type-option selected" data-type="system" onclick="selectSendType('system', this)">
+                                <div class="type-radio"></div>
+                                <i class="bi bi-info-circle" style="color:#3b82f6;"></i> <span data-i18n="notification.type_system">系统通知</span>
+                            </div>
+                            <div class="type-option" data-type="comment" onclick="selectSendType('comment', this)">
+                                <div class="type-radio"></div>
+                                <i class="bi bi-chat-dots" style="color:#10b981;"></i> <span data-i18n="notification.type_comment">评论通知</span>
+                            </div>
+                            <div class="type-option" data-type="content" onclick="selectSendType('content', this)">
+                                <div class="type-radio"></div>
+                                <i class="bi bi-journal-text" style="color:#7c3aed;"></i> <span data-i18n="notification.type_content">内容通知</span>
+                            </div>
+                            <div class="type-option" data-type="login" onclick="selectSendType('login', this)">
+                                <div class="type-radio"></div>
+                                <i class="bi bi-shield-check" style="color:#f59e0b;"></i> <span data-i18n="notification.type_login">登录通知</span>
+                            </div>
+                        </div>
+                        <input type="hidden" id="sendType" value="system">
+                    </div>
+                </div>
+                <!-- 内容区 -->
+                <div class="form-section-title"><i class="bi bi-pencil-square"></i> 内容</div>
+                <div class="mb-3">
+                    <label class="form-label required" data-i18n="common.title">通知标题</label>
+                    <input type="text" class="form-control" id="sendTitle" placeholder="请输入通知标题" maxlength="100" data-i18n-placeholder="notification.title_placeholder">
+                    <div class="form-text" data-i18n="notification.title_hint">简洁明了，不超过100字</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" data-i18n="common.content">内容</label>
+                    <textarea class="form-control" id="sendContent" rows="4" placeholder="请输入通知内容（可选，支持纯文本）" data-i18n-placeholder="notification.content_placeholder"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" data-i18n="notification.jump_link">跳转链接</label>
+                    <input type="text" class="form-control" id="sendLink" placeholder="如：/admin/article（可选，点击通知时跳转）" data-i18n-placeholder="notification.link_placeholder">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default btn-sm" data-bs-dismiss="modal" data-i18n="common.cancel">取消</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="submitSend()" data-i18n="common.send">
+                    <i class="bi bi-send"></i> 发送
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{/block}
+
+{block name="script"}
+<script>
+/* ===== 全局状态 ===== */
+var currentPage = 1;
+var pageSize = 15;
+var currentType = '';    // 当前筛选类型
+var selectedIds = [];     // 批量选中的ID列表
+var currentDetailId = null; // 当前查看详情的通知ID
+var notifCache = {};        // 通知数据缓存 { id: item }
+
+/* ===== 类型配置 ===== */
+var typeConfig = {
+    system:  { label: '系统通知', icon: 'bi-info-circle',   cls: 'system' },
+    comment: { label: '评论通知', icon: 'bi-chat-dots',     cls: 'comment' },
+    login:   { label: '登录通知', icon: 'bi-shield-check',  cls: 'login' },
+    content: { label: '内容通知', icon: 'bi-journal-text',  cls: 'content' }
+};
+
+var typeBadgeColors = {
+    system: 'var(--color-primary)',
+    comment: 'var(--color-success)',
+    login: 'var(--color-warning)',
+    content: '#7c3aed'
+};
+
+/* ===== 工具函数 ===== */
+
+/** 相对时间格式化 */
+function relativeTime(dt) {
+    if (!dt) return '-';
+    var d = new Date(dt.replace(/-/g, '/'));
+    var diff = Math.floor((Date.now() - d.getTime()) / 1000);
+    if (diff < 60) return '刚刚';
+    if (diff < 3600) return Math.floor(diff / 60) + ' 分钟前';
+    if (diff < 86400) return Math.floor(diff / 3600) + ' 小时前';
+    if (diff < 604800) return Math.floor(diff / 86400) + ' 天前';
+    return dt.substring(0, 16);
+}
+
+/** 截断文本 */
+function truncateText(text, maxLen) {
+    maxLen = maxLen || 60;
+    if (!text) return '';
+    return text.length > maxLen ? text.substring(0, maxLen) + '...' : text;
+}
+
+/** HTML转义 - XSS安全（DOM textContent） */
+function escHtml(str) {
+    if (!str) return '';
+    var div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+}
+
+/** 属性转义 - onclick等属性上下文安全 */
+function escAttr(str) {
+    if (!str) return '';
+    return str.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+}
+
+/* ===== 数据加载 ===== */
+
+function loadData() {
+    var isRead = document.getElementById('filterRead').value;
+    var url = '/admin/notification/list?page=' + currentPage + '&limit=' + pageSize;
+    if (currentType) url += '&type=' + currentType;
+    if (isRead !== '') url += '&is_read=' + isRead;
+
+    // 显示骨架屏
+    document.getElementById('tableBody').innerHTML = '<tr><td colspan="5" style="text-align:center;padding:48px 20px;"><div style="display:inline-block;width:64px;height:64px;line-height:64px;border-radius:50%;background:var(--color-bg-hover);margin-bottom:12px;"><i class="bi bi-hourglass-split" style="font-size:26px;color:var(--color-text-tertiary);"></i></div><p style="color:var(--color-text-secondary);font-size:13px;margin:0;">加载中...</p></td></tr>';
+
+    adminFetch(url)
+    .then(function(result) {
+        if (result.code === 200) {
+            var data = result.data;
+            renderTable(data.list || []);
+            renderPagination(data.total || 0);
+            // 更新统计
+            document.getElementById('totalCount').textContent = data.total || 0;
+            document.getElementById('unreadCount').textContent = data.unreadCount || 0;
+            document.getElementById('readCount').textContent = (data.total || 0) - (data.unreadCount || 0);
+            // 重置选择
+            clearSelection(false);
+        } else {
+            showToast(result.msg || '加载失败', 'danger');
+            document.getElementById('tableBody').innerHTML = '<tr><td colspan="5" style="text-align:center;padding:40px;" class="text-muted">加载失败，请重试</td></tr>';
+        }
+    })
+    .catch(function() {
+        showToast('网络错误', 'danger');
+        document.getElementById('tableBody').innerHTML = '<tr><td colspan="5" style="text-align:center;padding:40px;" class="text-muted">网络错误，请重试</td></tr>';
+    });
+}
+
+/* ===== 表格渲染 ===== */
+
+function renderTable(list) {
+    var tbody = document.getElementById('tableBody');
+    if (!list || list.length === 0) {
+        var emptyMsg = '';
+        var emptyIcon = 'bi-bell-slash';
+        if (currentType) {
+            var cfg = typeConfig[currentType];
+            emptyMsg = '暂无' + (cfg ? cfg.label : '该类型') + '通知';
+            emptyIcon = 'bi-' + (cfg ? cfg.icon : 'bell-slash');
+        } else if (document.getElementById('filterRead').value === '0') {
+            emptyMsg = '所有通知都已读';
+            emptyIcon = 'bi-check2-all';
+        } else {
+            emptyMsg = '暂无通知';
+            emptyIcon = 'bi-bell';
+        }
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:60px 20px;"><div style="display:inline-block;width:64px;height:64px;line-height:64px;border-radius:50%;background:var(--color-bg-hover);margin-bottom:12px;"><i class="bi ' + emptyIcon + '" style="font-size:28px;color:var(--color-text-tertiary);"></i></div><p style="color:var(--color-text-secondary);font-size:14px;margin:0 0 4px;">' + emptyMsg + '</p><p style="color:var(--color-text-tertiary);font-size:12px;margin:0;">当有新的通知消息时会显示在这里</p></td></tr>';
+        return;
+    }
+
+    var html = '';
+    for (var i = 0; i < list.length; i++) {
+        var item = list[i];
+        var id = item.id;
+        var type = item.type || 'system';
+        var cfg = typeConfig[type] || typeConfig.system;
+        var isUnread = item.is_read == 0;
+        var title = item.title || '(无标题)';
+        var content = item.content || '';
+        var createTime = item.create_time || '-';
+        var checked = selectedIds.indexOf(id) !== -1 ? ' checked' : '';
+
+        // 时间格式化
+        var displayTime = createTime.length > 16 ? createTime.substring(0, 16) : createTime;
+        var relTime = relativeTime(createTime);
+
+        html += '<tr class="notif-row' + (isUnread ? ' unread' : '') + '" id="notifRow' + id + '">';
+
+        // 复选框
+        html += '<td style="vertical-align:middle;">';
+        html += '<input type="checkbox" class="form-check-input notif-checkbox" value="' + id + '"' + checked + ' onchange="onCheckChange(' + id + ', this)" style="margin:0;">';
+        html += '</td>';
+
+        // 类型图标
+        html += '<td style="vertical-align:middle;">';
+        html += '<div class="type-dot ' + cfg.cls + '" title="' + cfg.label + '"><i class="bi ' + cfg.icon + '"></i></div>';
+        html += '</td>';
+
+        // 通知信息（可点击查看详情）
+        html += '<td style="vertical-align:middle;cursor:pointer;" onclick="openDetailModal(' + id + ')">';
+        html += '<div class="notif-title">';
+        if (isUnread) html += '<span class="unread-dot"></span>';
+        html += escHtml(title);
+        html += '</div>';
+        if (content) {
+            html += '<div class="notif-preview" title="' + escHtml(content) + '">' + escHtml(truncateText(content, 70)) + '</div>';
+        }
+        html += '</td>';
+
+        // 时间
+        html += '<td style="vertical-align:middle;">';
+        html += '<span class="notif-time" title="' + displayTime + '">' + relTime + '</span>';
+        html += '</td>';
+
+        // 操作
+        html += '<td style="vertical-align:middle;">';
+        html += '<div class="action-group">';
+        if (isUnread) {
+            html += '<button class="btn btn-sm btn-outline-success" onclick="event.stopPropagation();markRead(' + id + ')"><i class="bi bi-check2"></i> 已读</button>';
+        }
+        html += '<button class="btn btn-sm btn-outline-info" onclick="event.stopPropagation();openDetailModal(' + id + ')"><i class="bi bi-eye"></i> 详情</button>';
+        html += '<button class="btn btn-sm btn-outline-danger" onclick="event.stopPropagation();deleteNotif(' + id + ')"><i class="bi bi-trash"></i> 删除</button>';
+        html += '</div>';
+        html += '</td>';
+
+        html += '</tr>';
+    }
+    tbody.innerHTML = html;
+
+    // 缓存数据
+    for (var i = 0; i < list.length; i++) {
+        notifCache[list[i].id] = list[i];
+    }
+
+    // 更新全选状态
+    updateSelectAllState();
+    updateBatchBar();
+}
+
+/* ===== 分页 ===== */
+
+function renderPagination(total) {
+    var totalPages = Math.ceil(total / pageSize);
+    var container = document.getElementById('pagination');
+    var html = '<span class="cl-pagination-total">共 <strong>' + total + '</strong> 条</span>';
+    html += '<div class="cl-pagination-right">';
+    html += '<nav><ul class="pagination pagination-sm" style="margin:0;">';
+    html += '<li class="page-item ' + (currentPage <= 1 ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + (currentPage - 1) + ')"><i class="bi bi-chevron-left"></i></a></li>';
+    for (var i = 1; i <= totalPages; i++) {
+        if (i === 1 || i === totalPages || (i >= currentPage - 2 && i <= currentPage + 2)) {
+            html += '<li class="page-item ' + (i === currentPage ? 'active' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + i + ')">' + i + '</a></li>';
+        } else if (i === currentPage - 3 || i === currentPage + 3) {
+            html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+        }
+    }
+    html += '<li class="page-item ' + (currentPage >= totalPages ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + (currentPage + 1) + ')"><i class="bi bi-chevron-right"></i></a></li>';
+    html += '</ul></nav>';
+    html += '<select class="cl-page-size" onchange="changePageSize(this.value)">';
+    html += '<option value="15"' + (pageSize === 15 ? ' selected' : '') + '>15 / 页</option>';
+    html += '<option value="30"' + (pageSize === 30 ? ' selected' : '') + '>30 / 页</option>';
+    html += '<option value="50"' + (pageSize === 50 ? ' selected' : '') + '>50 / 页</option>';
+    html += '</select>';
+    html += '</div>';
+    container.innerHTML = html;
+}
+
+function goPage(p) { currentPage = p; loadData(); }
+function changePageSize(size) { pageSize = parseInt(size); currentPage = 1; loadData(); }
+
+/* ===== 筛选 ===== */
+
+function switchFilter(type, read) {
+    currentType = type || '';
+    currentPage = 1;
+
+    // 更新快捷筛选标签
+    var pills = document.querySelectorAll('.quick-filters .filter-pill');
+    for (var i = 0; i < pills.length; i++) {
+        var pill = pills[i];
+        var pillType = pill.getAttribute('data-type') || '';
+        if (pillType === currentType) {
+            pill.classList.add('active');
+        } else {
+            pill.classList.remove('active');
+        }
+    }
+
+    // 更新已读筛选
+    if (read !== undefined) {
+        document.getElementById('filterRead').value = read;
+    }
+
+    loadData();
+}
+
+function onReadFilterChange() {
+    currentPage = 1;
+    loadData();
+}
+
+function resetFilter() {
+    currentType = '';
+    currentPage = 1;
+    document.getElementById('filterRead').value = '';
+    // 重置快捷标签
+    var pills = document.querySelectorAll('.quick-filters .filter-pill');
+    for (var i = 0; i < pills.length; i++) {
+        pills[i].classList.remove('active');
+        if (pills[i].getAttribute('data-type') === '' && pills[i].getAttribute('data-read') === '') {
+            pills[i].classList.add('active');
+        }
+    }
+    loadData();
+}
+
+/* ===== 批量操作 ===== */
+
+function toggleSelectAll(checkbox) {
+    selectedIds = [];
+    var checkboxes = document.querySelectorAll('.notif-checkbox');
+    for (var i = 0; i < checkboxes.length; i++) {
+        checkboxes[i].checked = checkbox.checked;
+        if (checkbox.checked) {
+            selectedIds.push(parseInt(checkboxes[i].value));
+        }
+    }
+    updateBatchBar();
+}
+
+function onCheckChange(id, checkbox) {
+    if (checkbox.checked) {
+        if (selectedIds.indexOf(id) === -1) selectedIds.push(id);
+    } else {
+        var idx = selectedIds.indexOf(id);
+        if (idx !== -1) selectedIds.splice(idx, 1);
+    }
+    updateSelectAllState();
+    updateBatchBar();
+}
+
+function updateSelectAllState() {
+    var checkboxes = document.querySelectorAll('.notif-checkbox');
+    var allCheckbox = document.getElementById('selectAll');
+    if (checkboxes.length === 0) {
+        allCheckbox.checked = false;
+        allCheckbox.indeterminate = false;
+        return;
+    }
+    var allChecked = true;
+    var anyChecked = false;
+    for (var i = 0; i < checkboxes.length; i++) {
+        if (checkboxes[i].checked) { anyChecked = true; } else { allChecked = false; }
+    }
+    allCheckbox.checked = allChecked;
+    allCheckbox.indeterminate = anyChecked && !allChecked;
+}
+
+function updateBatchBar() {
+    var bar = document.getElementById('batchBar');
+    var count = document.getElementById('batchCount');
+    if (selectedIds.length > 0) {
+        bar.classList.add('show');
+        count.textContent = '已选 ' + selectedIds.length + ' 项';
+    } else {
+        bar.classList.remove('show');
+    }
+}
+
+function clearSelection(resetCheckboxes) {
+    if (resetCheckboxes !== false) {
+        var allCheckbox = document.getElementById('selectAll');
+        if (allCheckbox) { allCheckbox.checked = false; allCheckbox.indeterminate = false; }
+        var checkboxes = document.querySelectorAll('.notif-checkbox');
+        for (var i = 0; i < checkboxes.length; i++) {
+            checkboxes[i].checked = false;
+        }
+    }
+    selectedIds = [];
+    updateBatchBar();
+}
+
+function batchMarkRead() {
+    if (selectedIds.length === 0) { showToast('请先选择通知', 'warning'); return; }
+    var promises = [];
+    for (var i = 0; i < selectedIds.length; i++) {
+        promises.push(
+            adminFetch('/admin/notification/read/' + selectedIds[i], { method: 'PUT' })
+        );
+    }
+    Promise.all(promises)
+    .then(function() {
+        showToast('已标记 ' + selectedIds.length + ' 条通知为已读', 'success');
+        loadData();
+    })
+    .catch(function() {
+        showToast('部分操作失败', 'warning');
+        loadData();
+    });
+}
+
+function batchDelete() {
+    if (selectedIds.length === 0) { showToast('请先选择通知', 'warning'); return; }
+    if (!confirm('确定要删除选中的 ' + selectedIds.length + ' 条通知吗？此操作不可恢复！')) return;
+    var promises = [];
+    for (var i = 0; i < selectedIds.length; i++) {
+        promises.push(
+            adminFetch('/admin/notification/' + selectedIds[i], { method: 'DELETE' })
+        );
+    }
+    Promise.all(promises)
+    .then(function() {
+        showToast('已删除 ' + selectedIds.length + ' 条通知', 'success');
+        loadData();
+    })
+    .catch(function() {
+        showToast('部分删除失败', 'warning');
+        loadData();
+    });
+}
+
+/* ===== 单条操作 ===== */
+
+function markRead(id) {
+    adminFetch('/admin/notification/read/' + id, { method: 'PUT' })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast('已标记为已读', 'success');
+            // 局部更新行样式
+            var row = document.getElementById('notifRow' + id);
+            if (row) {
+                row.classList.remove('unread');
+                // 移除未读圆点
+                var dot = row.querySelector('.unread-dot');
+                if (dot) dot.remove();
+                // 移除已读按钮
+                var checkBtn = row.querySelector('button[onclick*="markRead"]');
+                if (checkBtn) checkBtn.remove();
+                // 更新标题字重
+                var titleEl = row.querySelector('.notif-title');
+                if (titleEl) titleEl.style.fontWeight = '500';
+            }
+            // 更新统计
+            var total = parseInt(document.getElementById('totalCount').textContent) || 0;
+            var unread = parseInt(document.getElementById('unreadCount').textContent) || 0;
+            document.getElementById('unreadCount').textContent = Math.max(0, unread - 1);
+            document.getElementById('readCount').textContent = total - Math.max(0, unread - 1);
+        } else {
+            showToast(result.msg || '操作失败', 'danger');
+        }
+    });
+}
+
+function markAllRead() {
+    if (!confirm('确定将所有通知标记为已读吗？')) return;
+    adminFetch('/admin/notification/read-all', { method: 'PUT' })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast('全部已读', 'success');
+            loadData();
+        } else {
+            showToast(result.msg || '操作失败', 'danger');
+        }
+    });
+}
+
+function deleteNotif(id) {
+    if (!confirm('确定要删除该通知吗？此操作不可恢复！')) return;
+    adminFetch('/admin/notification/' + id, { method: 'DELETE' })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast('删除成功', 'success');
+            var row = document.getElementById('notifRow' + id);
+            if (row) {
+                row.style.opacity = '0';
+                row.style.transform = 'translateX(-20px)';
+                row.style.transition = 'all 0.3s ease';
+                setTimeout(function() { loadData(); }, 300);
+            } else {
+                loadData();
+            }
+        } else {
+            showToast(result.msg || '删除失败', 'danger');
+        }
+    });
+}
+
+/* ===== 详情弹窗 ===== */
+
+var detailModal = null;
+function openDetailModal(id) {
+    if (!detailModal) detailModal = new bootstrap.Modal(document.getElementById('detailModal'));
+    currentDetailId = id;
+
+    // 优先从缓存获取
+    var item = notifCache[id];
+    if (item) {
+        showDetailContent(id, item);
+        return;
+    }
+
+    // 缓存未命中，通过API获取
+    adminFetch('/admin/notification/list?page=1&limit=1&keyword=' + id)
+    .then(function(result) {
+        if (result.code === 200 && result.data.list && result.data.list.length > 0) {
+            var found = null;
+            var list = result.data.list;
+            for (var i = 0; i < list.length; i++) {
+                if (list[i].id == id) { found = list[i]; break; }
+            }
+            if (found) {
+                notifCache[id] = found;
+                showDetailContent(id, found);
+            } else {
+                showToast('通知不存在', 'danger');
+            }
+        } else {
+            showToast('通知不存在', 'danger');
+        }
+    })
+    .catch(function() { showToast('加载详情失败', 'danger'); });
+}
+
+function showDetailContent(id, item) {
+    var cfg = typeConfig[item.type] || typeConfig.system;
+    document.getElementById('detailTitle').textContent = item.title || '通知详情';
+    document.getElementById('detailType').textContent = cfg.label;
+    document.getElementById('detailTime').textContent = item.create_time || '-';
+    document.getElementById('detailStatus').textContent = item.is_read == 0 ? '未读' : '已读';
+    document.getElementById('detailContent').textContent = item.content || '(无内容)';
+
+    // 跳转链接
+    var linkEl = document.getElementById('detailLink');
+    if (item.link) {
+        linkEl.href = item.link;
+        linkEl.style.display = '';
+    } else {
+        linkEl.style.display = 'none';
+    }
+
+    // 自动标记已读
+    if (item.is_read == 0) {
+        adminFetch('/admin/notification/read/' + id, { method: 'PUT' })
+        .then(function() {
+            if (notifCache[id]) notifCache[id].is_read = 1;
+            var row = document.getElementById('notifRow' + id);
+            if (row) {
+                row.classList.remove('unread');
+                var dot = row.querySelector('.unread-dot');
+                if (dot) dot.remove();
+                var checkBtn = row.querySelector('button[onclick*="markRead"]');
+                if (checkBtn) checkBtn.remove();
+            }
+            // 更新统计
+            var total = parseInt(document.getElementById('totalCount').textContent) || 0;
+            var unread = parseInt(document.getElementById('unreadCount').textContent) || 0;
+            document.getElementById('unreadCount').textContent = Math.max(0, unread - 1);
+            document.getElementById('readCount').textContent = total - Math.max(0, unread - 1);
+        })
+        .catch(function() {});
+    }
+
+    detailModal.show();
+}
+
+function deleteDetailNotif() {
+    if (!currentDetailId) return;
+    if (!confirm('确定要删除该通知吗？此操作不可恢复！')) return;
+    adminFetch('/admin/notification/' + currentDetailId, { method: 'DELETE' })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast('删除成功', 'success');
+            detailModal.hide();
+            loadData();
+        } else {
+            showToast(result.msg || '删除失败', 'danger');
+        }
+    });
+}
+
+/* ===== 发送通知 ===== */
+
+var sendModal = null;
+
+function selectSendType(type, el) {
+    document.getElementById('sendType').value = type;
+    var options = document.querySelectorAll('.type-option');
+    for (var i = 0; i < options.length; i++) {
+        options[i].classList.remove('selected');
+    }
+    el.classList.add('selected');
+}
+
+function openSendModal() {
+    if (!sendModal) sendModal = new bootstrap.Modal(document.getElementById('sendModal'));
+    // 重置表单
+    document.getElementById('sendTitle').value = '';
+    document.getElementById('sendContent').value = '';
+    document.getElementById('sendLink').value = '';
+    // 重置类型选择
+    selectSendType('system', document.querySelector('.type-option[data-type="system"]'));
+    // 加载管理员列表
+    adminFetch('/admin/notification/admin-list')
+    .then(function(result) {
+        if (result.code === 200) {
+            var sel = document.getElementById('sendAdminId');
+            sel.innerHTML = '';
+            for (var i = 0; i < result.data.length; i++) {
+                var a = result.data[i];
+                var opt = document.createElement('option');
+                opt.value = a.id;
+                var label = a.id === 0 ? '全体管理员' : (a.realname || a.username) + ' (ID:' + a.id + ')';
+                opt.textContent = label;
+                sel.appendChild(opt);
+            }
+        }
+    });
+    sendModal.show();
+}
+
+function submitSend() {
+    var adminId = document.getElementById('sendAdminId').value;
+    var type = document.getElementById('sendType').value;
+    var title = document.getElementById('sendTitle').value.trim();
+    var content = document.getElementById('sendContent').value.trim();
+    var link = document.getElementById('sendLink').value.trim();
+
+    if (!title) { showToast('通知标题不能为空', 'danger'); return; }
+
+    var sendBtn = document.querySelector('#sendModal .btn-primary');
+    sendBtn.disabled = true;
+    sendBtn.innerHTML = '<span class="spinner-border spinner-border-sm" style="width:14px;height:14px;"></span> 发送中...';
+
+    adminFetch('/admin/notification/send', {
+        method: 'POST',
+        body: JSON.stringify({ admin_id: parseInt(adminId), type: type, title: title, content: content, link: link })
+    })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast('发送成功', 'success');
+            sendModal.hide();
+            loadData();
+        } else {
+            showToast(result.msg || '发送失败', 'danger');
+        }
+    })
+    .catch(function() {
+        showToast('网络错误', 'danger');
+    })
+    .finally(function() {
+        sendBtn.disabled = false;
+        sendBtn.innerHTML = '<i class="bi bi-send"></i> 发送';
+    });
+}
+
+/* ===== 初始化 ===== */
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadData();
+
+    // 检查是否超级管理员，添加发送按钮
+    try {
+        var userInfo = JSON.parse(localStorage.getItem('admin_user') || '{}');
+        // 如果 localStorage 没有，尝试从父页面读取
+        if (!userInfo.id) {
+            var parentPerms = localStorage.getItem('admin_permissions');
+            if (parentPerms) {
+                var perms = JSON.parse(parentPerms);
+                // 如果有通知发送权限或超级管理员标志
+                userInfo.is_super_admin = perms.indexOf('notification.send') !== -1 || perms.indexOf('*') !== -1;
+            }
+        }
+        if (userInfo.is_super_admin) {
+            var actions = document.getElementById('headerActions');
+            var btn = document.createElement('button');
+            btn.className = 'btn btn-primary btn-sm';
+            btn.innerHTML = '<i class="bi bi-send"></i> 发送通知';
+            btn.onclick = openSendModal;
+            actions.insertBefore(btn, actions.firstChild);
+        }
+    } catch(e) {}
+});
+</script>
+{/block}

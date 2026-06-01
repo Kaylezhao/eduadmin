@@ -1,0 +1,875 @@
+{extend name="iframe_layout" /}
+
+{block name="title"}人员管理{/block}
+
+{block name="content"}
+<style>
+/* switch label */
+#adminStatusLabel { font-size: 13px; }
+</style>
+{php}
+if (!isset($departments)) $departments = [];
+if (!isset($roles)) $roles = [];
+{/php}
+<!-- 左右分栏布局 -->
+<div class="split-layout">
+    <!-- ====== 左侧：组织架构树 ====== -->
+    <div class="split-panel-left">
+        <div class="panel-header">
+            <h5 class="panel-title"><i class="bi bi-diagram-3"></i> 组织架构</h5>
+            <button class="btn btn-default btn-sm" onclick="expandAllOrg()" title="展开/折叠全部"><i class="bi bi-arrows-expand"></i></button>
+        </div>
+        <div class="panel-search">
+            <input type="text" class="form-control form-control-sm" placeholder="搜索部门..." id="orgSearch" oninput="filterOrgTree()">
+        </div>
+        <div class="panel-body" id="orgTree">
+            <div class="text-center py-4 text-muted">加载中...</div>
+        </div>
+    </div>
+
+    <!-- ====== 右侧：人员列表 ====== -->
+    <div class="split-panel-right">
+        <!-- 筛选栏 -->
+        <div class="filter-bar">
+            <div class="filter-item">
+                <span class="filter-label"><i class="bi bi-toggle-on"></i> 状态</span>
+                <select class="form-select form-select-sm" id="searchStatus" style="min-width:110px;">
+                    <option value="" data-i18n="common.all_status">所有状态</option>
+                    <option value="1" data-i18n="common.enabled">启用</option>
+                    <option value="0" data-i18n="common.disabled">禁用</option>
+                </select>
+            </div>
+            <div class="filter-item">
+                <span class="filter-label"><i class="bi bi-search"></i> 关键词</span>
+                <input type="text" class="form-control form-control-sm" data-i18n-placeholder="admin.search_placeholder" placeholder="用户名/昵称..." id="searchKeyword" style="min-width:160px;">
+            </div>
+            <div class="filter-actions">
+                <button class="btn btn-primary btn-sm" onclick="loadData()"><i class="bi bi-search"></i> 查询</button>
+                <button class="btn btn-default btn-sm" onclick="resetSearch()"><i class="bi bi-arrow-clockwise"></i> 重置</button>
+            </div>
+        </div>
+
+        <!-- 人员列表 -->
+        <div class="ant-card">
+    <div class="ant-card-body" style="padding:0;">
+        <!-- 工具栏 -->
+        <div class="cl-toolbar">
+            <div class="cl-toolbar-left">
+                <button class="btn btn-primary btn-sm" onclick="openAddModal()" data-permission="system.admin.add">
+                    <i class="bi bi-plus-lg"></i> <span data-i18n="admin.add_admin">新增</span>
+                </button>
+                <button class="btn btn-outline-danger btn-sm" onclick="batchDelete()" id="btnBatchDel">
+                    <i class="bi bi-trash"></i> <span data-i18n="common.batch_delete">批量删除</span>
+                </button>
+                <span id="batchInfo" class="cl-batch-info">
+                    <i class="bi bi-check2-square"></i> 已选择 <strong id="selectedCount">0</strong> 项
+                </span>
+                <span style="font-size:13px;color:var(--color-text-secondary);margin-left:8px;">
+                    <span data-i18n="admin.total_count">人员总数</span> <strong id="totalCount" style="color:var(--color-primary);">0</strong>
+                    &nbsp;|&nbsp; <span data-i18n="admin.active_count">已启用</span> <strong id="activeCount" style="color:var(--color-success);">0</strong>
+                </span>
+            </div>
+            <div class="cl-toolbar-right">
+                <button class="btn btn-default btn-sm" onclick="loadData()" title="刷新">
+                    <i class="bi bi-arrow-repeat"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- 表格 -->
+        <table class="table table-hover cl-table">
+            <thead>
+                <tr>
+                    <th style="width:40px;"><input type="checkbox" id="checkAll" onclick="toggleCheckAll()"></th>
+                    <th style="width:56px;" data-i18n="common.id">ID</th>
+                    <th data-i18n="admin.username">用户名</th>
+                    <th data-i18n="admin.nickname">昵称</th>
+                    <th data-i18n="admin.department">部门</th>
+                    <th data-i18n="admin.role">角色</th>
+                    <th style="width:90px;" data-i18n="admin.login_count">登录次数</th>
+                    <th style="width:145px;" data-i18n="admin.last_login">最后登录</th>
+                    <th style="width:75px;" data-i18n="common.status">状态</th>
+                    <th style="width:190px;" data-i18n="common.actions">操作</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                <tr><td colspan="10" style="text-align:center;padding:60px 20px;"><div style="display:inline-block;width:64px;height:64px;line-height:64px;border-radius:50%;background:var(--color-bg-hover);margin-bottom:12px;"><i class="bi bi-hourglass-split" style="font-size:28px;color:var(--color-text-tertiary);"></i></div><p style="color:var(--color-text-secondary);font-size:14px;margin:0;">加载中...</p></td></tr>
+            </tbody>
+        </table>
+
+        <!-- 分页 -->
+        <div class="cl-pagination" id="pagination"></div>
+    </div>
+</div>
+    </div>
+</div>
+
+<!-- 添加/编辑人员弹窗 -->
+<div class="modal fade" id="adminModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle" data-i18n="admin.add_admin">添加人员</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" style="padding:20px 24px;">
+                <form id="adminForm">
+                    <input type="hidden" id="adminId">
+                    <!-- 编辑模式下显示的唯一标识信息 -->
+                    <div id="editIdentityBar" style="display:none;" class="mb-3">
+                        <div class="p-2 rounded d-flex align-items-center gap-3" style="background:var(--color-primary-bg);border:1px solid var(--color-primary-border);">
+                            <div>
+                                <span class="text-muted" style="font-size:12px;" data-i18n="admin.employee_id">员工ID</span>
+                                <div class="fw-bold text-primary" id="displayAdminId" style="font-size:15px;"></div>
+                            </div>
+                            <div class="vr"></div>
+                            <div>
+                                <span class="text-muted" style="font-size:12px;" data-i18n="admin.username_unique">用户名（唯一标识）</span>
+                                <div class="fw-bold" id="displayUsername" style="font-size:15px;"></div>
+                            </div>
+                            <div class="ms-auto">
+                                <span class="badge bg-info" style="font-size:11px;" data-i18n="common.editing">编辑中</span>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- 基本信息区 -->
+                    <div class="form-section-title"><i class="bi bi-info-circle"></i> 基本信息</div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3" id="usernameGroup">
+                            <label class="form-label required"><span data-i18n="admin.username">用户名</span></label>
+                            <input type="text" class="form-control" id="username" required data-i18n-placeholder="admin.username_placeholder" placeholder="请输入用户名">
+                            <div class="form-text" id="usernameHint" data-i18n="admin.username_hint">3-20个字符，创建后不可修改</div>
+                        </div>
+                        <div class="col-md-6 mb-3" id="passwordGroup">
+                            <label class="form-label required" id="pwdLabel"><span data-i18n="admin.password">密码</span></label>
+                            <input type="password" class="form-control" id="password" data-i18n-placeholder="admin.password_placeholder" placeholder="请输入密码">
+                            <div class="form-text" id="pwdHint" data-i18n="admin.password_hint">密码至少6位</div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" data-i18n="admin.nickname">昵称</label>
+                            <input type="text" class="form-control" id="nickname" data-i18n-placeholder="admin.nickname_placeholder" placeholder="请输入昵称">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" data-i18n="admin.department">部门</label>
+                            <select class="form-select" id="deptId">
+                                <option value="" data-i18n="admin.select_dept">请选择部门</option>
+                                {volist name="departments" id="dept"}
+                                <option value="{$dept.id}">{$dept.name}</option>
+                                {/volist}
+                            </select>
+                        </div>
+                    </div>
+                    <!-- 联系方式区 -->
+                    <div class="form-section-title"><i class="bi bi-envelope"></i> 联系方式</div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" data-i18n="admin.email">邮箱</label>
+                            <input type="email" class="form-control" id="email" data-i18n-placeholder="admin.email_placeholder" placeholder="请输入邮箱">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" data-i18n="admin.phone">手机号</label>
+                            <input type="text" class="form-control" id="phone" data-i18n-placeholder="admin.phone_placeholder" placeholder="请输入手机号">
+                        </div>
+                    </div>
+                    <!-- 权限设置区 -->
+                    <div class="form-section-title"><i class="bi bi-shield-check"></i> 权限设置</div>
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="admin.role">角色</label>
+                        <select class="form-select" id="roleIds" multiple size="4" style="min-height:100px;">
+                            {volist name="roles" id="role"}
+                            <option value="{$role.id}">{$role.name}</option>
+                            {/volist}
+                        </select>
+                        <div class="form-text" data-i18n="admin.role_hint">按住 Ctrl 可多选</div>
+                    </div>
+                    <!-- 其他设置区 -->
+                    <div class="form-section-title"><i class="bi bi-sliders"></i> 其他设置</div>
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="common.status">状态</label>
+                        <div class="form-check form-switch" style="padding-top:6px;">
+                            <input class="form-check-input" type="checkbox" role="switch" id="adminStatusSwitch" checked onchange="var v=this.checked?'1':'0';document.querySelector('input[name=status][value='+v+']').checked=true;document.getElementById('adminStatusLabel').textContent=this.checked?'启用':'禁用';">
+                            <label class="form-check-label" for="adminStatusSwitch" id="adminStatusLabel">启用</label>
+                        </div>
+                    </div>
+                    <!-- 隐藏 radio 用于表单提交 -->
+                    <input type="hidden" name="status" value="1" id="adminStatusHidden">
+                    <input type="radio" name="status" value="1" checked style="display:none;">
+                    <input type="radio" name="status" value="0" style="display:none;">
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-bs-dismiss="modal" data-i18n="common.cancel">取消</button>
+                <button type="button" class="btn btn-primary" onclick="saveAdmin()" data-i18n="common.save">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+var currentPage = 1;
+var pageSize = 10;
+var selectedIds = [];
+var cachedDeptTree   = null;
+var selectedDeptId   = '';
+var orgExpandState   = {};
+
+// ==================== 组织架构树 ====================
+
+function loadOrgTree() {
+    fetch('/admin/department/tree', { headers: authHeaders() })
+        .then(function(r) { return r.json(); })
+        .then(function(result) {
+            if (result.code === 200) {
+                cachedDeptTree = result.data || [];
+                renderOrgTree();
+            }
+        }).catch(function() {});
+}
+
+function renderOrgTree(filterKeyword) {
+    var container = document.getElementById('orgTree');
+    if (!cachedDeptTree || cachedDeptTree.length === 0) {
+        container.innerHTML = '<div class="text-center py-4 text-muted"><i class="bi bi-diagram-3" style="font-size:28px;display:block;margin-bottom:6px;opacity:.25;"></i>暂无部门</div>';
+        return;
+    }
+    var html = '<div class="org-tree">';
+    // 全部人员节点
+    html += '<div class="org-tree-node' + (selectedDeptId === '' ? ' active' : '') + '" onclick="selectOrgNode(\'\')">';
+    html += '<span class="node-icon"><i class="bi bi-people"></i></span>';
+    html += '<span class="node-name">全部人员</span>';
+    html += '</div>';
+    html += buildOrgNodes(cachedDeptTree, 0, filterKeyword || '');
+    html += '</div>';
+    container.innerHTML = html;
+}
+
+function buildOrgNodes(nodes, level, filter) {
+    if (!nodes) return '';
+    var html = '';
+    for (var i = 0; i < nodes.length; i++) {
+        var node = nodes[i];
+        var hasChildren = node.children && node.children.length > 0;
+        var isExpanded = orgExpandState[node.id] !== false;
+        var indent = level * 16;
+        var nameMatch = !filter || node.name.toLowerCase().indexOf(filter.toLowerCase()) !== -1;
+        var childHtml = hasChildren ? buildOrgNodes(node.children, level + 1, filter) : '';
+        var anyChildMatch = childHtml !== '';
+
+        if (filter && !nameMatch && !anyChildMatch) continue;
+
+        var isActive = selectedDeptId == node.id;
+        html += '<div class="org-tree-node' + (isActive ? ' active' : '') + (isExpanded && hasChildren ? ' expanded' : '') + '" style="padding-left:' + (indent + 10) + 'px;" onclick="selectOrgNode(' + node.id + ')">';
+        if (hasChildren) {
+            html += '<span class="node-toggle" onclick="event.stopPropagation();toggleOrgNode(' + node.id + ')"><i class="bi bi-chevron-right"></i></span>';
+        } else {
+            html += '<span class="node-toggle" style="visibility:hidden;"><i class="bi bi-chevron-right"></i></span>';
+        }
+        html += '<span class="node-icon"><i class="bi bi-folder2"></i></span>';
+        html += '<span class="node-name">' + node.name + '</span>';
+        html += '</div>';
+        if (hasChildren && isExpanded) {
+            html += '<div class="org-tree-children">' + childHtml + '</div>';
+        }
+    }
+    return html;
+}
+
+function toggleOrgNode(id) {
+    orgExpandState[id] = orgExpandState[id] === false ? true : false;
+    renderOrgTree(document.getElementById('orgSearch').value);
+}
+
+function selectOrgNode(deptId) {
+    selectedDeptId = deptId;
+    currentPage = 1;
+    renderOrgTree(document.getElementById('orgSearch').value);
+    loadData();
+}
+
+function expandAllOrg() {
+    var allExpanded = true;
+    function check(nodes) {
+        for (var i = 0; i < nodes.length; i++) {
+            if (orgExpandState[nodes[i].id] === false) { allExpanded = false; return; }
+            if (nodes[i].children) check(nodes[i].children);
+        }
+    }
+    if (cachedDeptTree) check(cachedDeptTree);
+    function setAll(nodes, val) {
+        for (var i = 0; i < nodes.length; i++) {
+            if (nodes[i].children && nodes[i].children.length > 0) {
+                orgExpandState[nodes[i].id] = val;
+                setAll(nodes[i].children, val);
+            }
+        }
+    }
+    if (cachedDeptTree) setAll(cachedDeptTree, !allExpanded);
+    renderOrgTree(document.getElementById('orgSearch').value);
+}
+
+function filterOrgTree() {
+    renderOrgTree(document.getElementById('orgSearch').value);
+}
+
+// 全选
+function toggleCheckAll() {
+    var checked = document.getElementById('checkAll').checked;
+    document.querySelectorAll('.item-check').forEach(function(cb) { cb.checked = checked; });
+    toggleCheckItem();
+}
+
+// 单项选择
+function toggleCheckItem() {
+    selectedIds = [];
+    document.querySelectorAll('.item-check:checked').forEach(function(cb) { selectedIds.push(parseInt(cb.value)); });
+    var batchInfo = document.getElementById('batchInfo');
+    if (selectedIds.length > 0) {
+        batchInfo.classList.add('show');
+        document.getElementById('selectedCount').textContent = selectedIds.length;
+        var all = document.querySelectorAll('.item-check');
+        document.getElementById('checkAll').checked = all.length > 0 && selectedIds.length === all.length;
+    } else {
+        batchInfo.classList.remove('show');
+        document.getElementById('checkAll').checked = false;
+    }
+}
+
+// 批量删除
+async function batchDelete() {
+    if (selectedIds.length === 0) return;
+    if (!confirm('确定要删除选中的 ' + selectedIds.length + ' 名人员吗？')) return;
+    try {
+        for (var i = 0; i < selectedIds.length; i++) {
+            await fetch('/admin/admin/' + selectedIds[i], { method: 'DELETE', headers: authHeaders() });
+        }
+        showToast('批量删除成功', 'success');
+        selectedIds = [];
+        document.getElementById('checkAll').checked = false;
+        document.getElementById('batchInfo').classList.remove('show');
+        loadData();
+    } catch (e) { showToast('删除失败', 'error'); }
+}
+
+function escHtml(str) {
+    if (!str) return '';
+    var div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+}
+
+function escAttr(str) {
+    if (!str) return '';
+    return str.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+}
+
+// 构建带认证的请求头（Token通过httpOnly Cookie自动发送）
+function authHeaders(extra) {
+    var headers = extra || {};
+    var token = getToken();
+    // 仅当token非空时才添加Authorization头（兼容旧模式），否则依赖httpOnly Cookie
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    var csrf = getCsrfToken();
+    if (csrf) headers['X-CSRF-TOKEN'] = csrf;
+    headers['Accept'] = 'application/json';
+    return headers;
+}
+
+
+// 加载人员列表
+async function loadData() {
+    var keyword = document.getElementById('searchKeyword').value;
+    var deptId = selectedDeptId;
+    var status = document.getElementById('searchStatus').value;
+    
+    try {
+        var url = '/admin/admin/list?page=' + currentPage + '&page_size=' + pageSize;
+        if (keyword) url += '&username=' + encodeURIComponent(keyword);
+        if (deptId) url += '&dept_id=' + deptId;
+        if (status !== '') url += '&status=' + status;
+        
+        var response = await fetch(url, {
+            headers: authHeaders()
+        });
+        var result = await response.json();
+        
+        if (result.code === 200) {
+            var list = result.data.list || [];
+            renderTable(list);
+            renderPagination(result.data.total || 0, currentPage, pageSize);
+            updateStats(result.data.total || 0, list);
+            // 重新应用按钮权限（表格是动态渲染的）
+            if (parent && parent.applyButtonPermissions) {
+                setTimeout(function() { parent.applyButtonPermissions(); }, 50);
+            }
+        } else {
+            showToast(getMsg(result), 'error');
+        }
+    } catch (error) {
+        showToast('网络错误: ' + error.message, 'error');
+    }
+}
+
+// 渲染表格
+function renderTable(list) {
+    var tbody = document.getElementById('tableBody');
+    if (!list || list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:60px 20px;"><div style="display:inline-block;width:64px;height:64px;line-height:64px;border-radius:50%;background:var(--color-bg-hover);margin-bottom:12px;"><i class="bi bi-people" style="font-size:28px;color:var(--color-text-tertiary);"></i></div><p style="color:var(--color-text-secondary);font-size:14px;margin:0 0 4px;">暂无人员数据</p><p style="color:var(--color-text-tertiary);font-size:12px;margin:0;">点击"新增"添加人员</p></td></tr>';
+        return;
+    }
+    
+    var html = '';
+    for (var i = 0; i < list.length; i++) {
+        var item = list[i];
+        var id = item.id || 0;
+        var username = item.username || '-';
+        var nickname = item.nickname || '';
+        var loginCount = item.login_count || 0;
+        var lastLogin = item.last_login_time || '-';
+        var itemStatus = item.status;
+        var isActive = itemStatus === 1;
+        
+        // 角色显示 — 用小标签
+        var rolesHtml = '<span class="text-muted">—</span>';
+        if (item.roles && Array.isArray(item.roles) && item.roles.length > 0) {
+            var tags = [];
+            for (var j = 0; j < item.roles.length; j++) {
+                var rn = item.roles[j].name || '';
+                if (rn) tags.push('<span class="ant-tag ant-tag-blue" style="margin:1px 2px;">' + rn + '</span>');
+            }
+            if (tags.length > 0) rolesHtml = tags.join('');
+        }
+        
+        // 部门显示
+        var deptHtml = '';
+        if (item.department && item.department.name) {
+            deptHtml = '<span class="ant-tag ant-tag-blue"><i class="bi bi-building me-1"></i>' + item.department.name + '</span>';
+        } else {
+            deptHtml = '<span class="text-muted" style="font-size:13px;">—</span>';
+        }
+        
+        // 状态开关
+        var statusToggle = '<div class="form-check form-switch" style="padding:0;min-height:auto;margin:0;display:inline-block;">' +
+            '<input class="form-check-input" type="checkbox" role="switch" style="margin:0;cursor:pointer;" ' + (isActive ? 'checked' : '') + 
+            ' onchange="toggleStatus(' + id + ', this.checked ? 1 : 0)">' +
+            '</div>';
+        
+        // 登录次数样式
+        var loginHtml = loginCount > 0
+            ? '<span style="font-weight:500;">' + loginCount + '</span>'
+            : '<span class="text-muted">0</span>';
+        
+        // 最后登录样式
+        var lastLoginHtml = lastLogin !== '-'
+            ? '<span style="font-size:12.5px;">' + lastLogin + '</span>'
+            : '<span class="text-muted" style="font-size:12.5px;">—</span>';
+        
+        // 昵称
+        var nicknameHtml = nickname
+            ? '<span style="color:var(--color-text-secondary);">' + escHtml(nickname) + '</span>'
+            : '<span class="text-muted">—</span>';
+        
+        html += '<tr>'
+            + '<td><input type="checkbox" class="item-check" value="' + id + '" onclick="toggleCheckItem()"></td>'
+            + '<td style="font-size:12px;color:var(--color-text-tertiary);">#' + id + '</td>'
+            + '<td><span style="font-weight:600;">' + username + '</span></td>'
+            + '<td>' + nicknameHtml + '</td>'
+            + '<td>' + deptHtml + '</td>'
+            + '<td>' + rolesHtml + '</td>'
+            + '<td style="text-align:center;">' + loginHtml + '</td>'
+            + '<td>' + lastLoginHtml + '</td>'
+            + '<td style="text-align:center;">' + statusToggle + '</td>'
+            + '<td>'
+            +   '<div class="tree-actions">'
+            +     '<button class="btn btn-sm btn-outline-primary" onclick="openEditModal(' + id + ')" data-permission="system.admin.edit"><i class="bi bi-pencil"></i> 编辑</button>'
+            +     '<button class="btn btn-sm btn-outline-danger" onclick="deleteAdmin(' + id + ', \'' + escAttr(username) + '\')" data-permission="system.admin.delete"><i class="bi bi-trash"></i> 删除</button>'
+            +   '</div>'
+            + '</td>'
+            + '</tr>';
+    }
+    tbody.innerHTML = html;
+}
+
+// 渲染分页
+function renderPagination(total, page, limit) {
+    var totalPages = Math.ceil(total / limit);
+    var container = document.getElementById('pagination');
+    
+    var html = '<span class="cl-pagination-total">共 <strong>' + total + '</strong> 条</span>';
+    html += '<div class="cl-pagination-right">';
+    
+    html += '<nav><ul class="pagination pagination-sm" style="margin:0;">';
+    html += '<li class="page-item ' + (page <= 1 ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + (page - 1) + ')"><i class="bi bi-chevron-left"></i></a></li>';
+    
+    for (var i = 1; i <= totalPages; i++) {
+        if (i === 1 || i === totalPages || (i >= page - 2 && i <= page + 2)) {
+            html += '<li class="page-item ' + (i === page ? 'active' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + i + ')">' + i + '</a></li>';
+        } else if (i === page - 3 || i === page + 3) {
+            html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+        }
+    }
+    
+    html += '<li class="page-item ' + (page >= totalPages ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + (page + 1) + ')"><i class="bi bi-chevron-right"></i></a></li>';
+    html += '</ul></nav>';
+    
+    // 每页条数
+    html += '<select class="cl-page-size" onchange="changePageSize(this.value)">';
+    html += '<option value="10"' + (pageSize === 10 ? ' selected' : '') + '>10 / 页</option>';
+    html += '<option value="20"' + (pageSize === 20 ? ' selected' : '') + '>20 / 页</option>';
+    html += '<option value="50"' + (pageSize === 50 ? ' selected' : '') + '>50 / 页</option>';
+    html += '</select>';
+    html += '<span class="page-jumper">跳至 <input type="text" id="jumpPage" value="' + page + '" onkeydown="if(event.key===\'Enter\')jumpToPage()"> 页</span>';
+    
+    html += '</div>';
+    container.innerHTML = html;
+}
+
+function jumpToPage() {
+    var p = parseInt(document.getElementById('jumpPage').value);
+    var totalPages = Math.ceil((parseInt(document.getElementById('totalCount').textContent) || 0) / pageSize);
+    if (p >= 1 && p <= totalPages) { currentPage = p; loadData(); }
+}
+
+// 切换每页条数
+function changePageSize(size) {
+    pageSize = parseInt(size);
+    currentPage = 1;
+    loadData();
+}
+
+// 更新统计
+function updateStats(total, list) {
+    document.getElementById('totalCount').textContent = total;
+    var active = 0;
+    if (list && Array.isArray(list)) {
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].status === 1) active++;
+        }
+    }
+    document.getElementById('activeCount').textContent = active;
+}
+
+// 跳转页面
+function goPage(page) {
+    currentPage = page;
+    loadData();
+}
+
+// 重置搜索
+function resetSearch() {
+    document.getElementById('searchKeyword').value = '';
+    document.getElementById('searchStatus').value = '';
+    selectedDeptId = '';
+    currentPage = 1;
+    renderOrgTree();
+    loadData();
+}
+
+// 打开添加弹窗
+function openAddModal() {
+    document.getElementById('adminForm').reset();
+    document.getElementById('adminId').value = '';
+    document.getElementById('modalTitle').textContent = '添加人员';
+    
+    // 隐藏编辑标识栏，显示用户名输入框
+    document.getElementById('editIdentityBar').style.display = 'none';
+    document.getElementById('usernameGroup').style.display = '';
+    
+    // 添加模式：用户名可编辑，密码必填
+    document.getElementById('username').readOnly = false;
+    document.getElementById('username').classList.remove('bg-light');
+    document.getElementById('username').required = true;
+    document.getElementById('usernameHint').textContent = '3-20个字符，创建后不可修改';
+    
+    document.getElementById('pwdLabel').classList.add('required');
+    document.getElementById('password').required = true;
+    document.getElementById('password').value = '';
+    document.getElementById('password').placeholder = '请输入密码';
+    document.getElementById('pwdHint').textContent = '密码至少6位';
+    document.getElementById('passwordGroup').style.display = '';
+    
+    // 重置状态开关
+    document.getElementById('adminStatusSwitch').checked = true;
+    document.getElementById('adminStatusLabel').textContent = '启用';
+    document.getElementById('adminStatusHidden').value = '1';
+    document.querySelector('input[name="status"][value="1"]').checked = true;
+    
+    // 清空角色选择
+    var roleSelect = document.getElementById('roleIds');
+    for (var i = 0; i < roleSelect.options.length; i++) {
+        roleSelect.options[i].selected = false;
+    }
+    
+    // 重置部门
+    document.getElementById('deptId').value = '';
+    
+    var modalEl = document.getElementById('adminModal');
+    var modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+    modal.show();
+}
+
+// 打开编辑弹窗
+async function openEditModal(id) {
+    if (!id) {
+        showToast('无效的管理员ID', 'error');
+        return;
+    }
+    
+    // 先重置表单（避免残留上次数据）
+    document.getElementById('adminForm').reset();
+    document.getElementById('adminId').value = '';
+    
+    try {
+        var response = await fetch('/admin/admin/' + id, {
+            headers: authHeaders()
+        });
+        
+        if (!response.ok) {
+            showToast('请求失败: HTTP ' + response.status, 'error');
+            console.error('编辑API HTTP错误:', response.status, response.statusText);
+            return;
+        }
+        
+        var result = await response.json();
+        
+        if (result.code !== 200) {
+            showToast(getMsg(result), 'error');
+            return;
+        }
+        
+        var data = result.data;
+        if (!data) {
+            showToast('返回数据为空', 'error');
+            return;
+        }
+        
+        // 防御：id 可能在 data 里是数字，也可能因为类型转换问题变成字符串0
+        // 优先用 API 返回的 id，fallback 到传入的 id 参数
+        var adminId = data.id ? parseInt(data.id) : parseInt(id);
+        var adminUsername = data.username || '';
+        
+        // 设置ID和标题
+        document.getElementById('adminId').value = adminId || '';
+        document.getElementById('modalTitle').textContent = '编辑人员';
+        
+        // 显示编辑标识栏（员工ID + 用户名），隐藏用户名输入框
+        document.getElementById('editIdentityBar').style.display = '';
+        document.getElementById('displayAdminId').textContent = '#' + adminId;
+        document.getElementById('displayUsername').textContent = adminUsername;
+        document.getElementById('usernameGroup').style.display = 'none';
+        
+        // 隐藏字段也保留用户名（saveAdmin时可能用到）
+        document.getElementById('username').value = adminUsername;
+        document.getElementById('username').readOnly = true;
+        document.getElementById('username').required = false;
+        
+        // 密码：编辑时非必填
+        document.getElementById('password').value = '';
+        document.getElementById('password').required = false;
+        document.getElementById('password').placeholder = '不修改请留空';
+        document.getElementById('pwdLabel').classList.remove('required');
+        document.getElementById('pwdHint').textContent = '不修改密码请留空，修改请输入至少6位新密码';
+        
+        // 基本信息
+        document.getElementById('nickname').value = data.nickname || '';
+        document.getElementById('email').value = data.email || '';
+        document.getElementById('phone').value = data.phone || '';
+        
+        // 部门
+        if (data.dept_id && data.dept_id > 0) {
+            document.getElementById('deptId').value = data.dept_id;
+        } else {
+            document.getElementById('deptId').value = '';
+        }
+        
+        // 角色回选
+        var roleIds = data.role_ids || [];
+        var roleSelect = document.getElementById('roleIds');
+        for (var i = 0; i < roleSelect.options.length; i++) {
+            var optValue = parseInt(roleSelect.options[i].value);
+            roleSelect.options[i].selected = roleIds.indexOf(optValue) !== -1;
+        }
+        
+        // 状态开关
+        var statusVal = parseInt(data.status);
+        var isActive = statusVal !== 0;
+        document.getElementById('adminStatusSwitch').checked = isActive;
+        document.getElementById('adminStatusLabel').textContent = isActive ? '启用' : '禁用';
+        document.getElementById('adminStatusHidden').value = statusVal;
+        var radio = document.querySelector('input[name="status"][value="' + statusVal + '"]');
+        if (radio) radio.checked = true;
+        
+        var modalEl = document.getElementById('adminModal');
+        var modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+        modal.show();
+    } catch (error) {
+        console.error('编辑弹窗异常:', error);
+        showToast('网络错误: ' + error.message, 'error');
+    }
+}
+
+// 保存人员
+async function saveAdmin() {
+    var id = document.getElementById('adminId').value;
+    var username = document.getElementById('username').value.trim();
+    var nickname = document.getElementById('nickname').value.trim();
+    var deptId = parseInt(document.getElementById('deptId').value) || 0;
+    var email = document.getElementById('email').value.trim();
+    var phone = document.getElementById('phone').value.trim();
+    var password = document.getElementById('password').value;
+    var statusRadio = document.querySelector('input[name="status"]:checked');
+    var status = statusRadio ? parseInt(statusRadio.value) : 1;
+    
+    // 收集角色ID
+    var roleIds = [];
+    var roleSelect = document.getElementById('roleIds');
+    for (var i = 0; i < roleSelect.selectedOptions.length; i++) {
+        roleIds.push(parseInt(roleSelect.selectedOptions[i].value));
+    }
+    
+    // 验证
+    if (!username) {
+        showToast('请输入用户名', 'error');
+        return;
+    }
+    if (!id && !password) {
+        showToast('请输入密码', 'error');
+        return;
+    }
+    
+    var data = {
+        username: username,
+        nickname: nickname,
+        email: email,
+        phone: phone,
+        role_ids: roleIds,
+        status: status
+    };
+    
+    // 部门：空值不传
+    if (deptId) {
+        data.dept_id = deptId;
+    }
+    
+    if (password) {
+        data.password = password;
+    }
+    
+    try {
+        var url = id ? '/admin/admin/' + id : '/admin/admin';
+        var method = id ? 'PUT' : 'POST';
+        
+        var response = await fetch(url, {
+            method: method,
+            headers: authHeaders({
+                'Content-Type': 'application/json'
+            }),
+            body: JSON.stringify(data)
+        });
+        
+        var result = await response.json();
+        
+        if (result.code === 200) {
+            showToast(id ? '更新成功' : '创建成功', 'success');
+            var modalEl = document.getElementById('adminModal');
+            var modalInstance = bootstrap.Modal.getInstance(modalEl);
+            if (modalInstance) {
+                modalInstance.hide();
+            }
+            loadData();
+        } else {
+            showToast(getMsg(result), 'error');
+        }
+    } catch (error) {
+        showToast('网络错误: ' + error.message, 'error');
+    }
+}
+
+// 切换状态
+async function toggleStatus(id, status) {
+    try {
+        var response = await fetch('/admin/admin/' + id + '/status', {
+            method: 'POST',
+            headers: authHeaders({
+                'Content-Type': 'application/json'
+            }),
+            body: JSON.stringify({ status: status })
+        });
+
+        if (!response.ok) {
+            var text = await response.text();
+            console.error('状态修改失败 HTTP ' + response.status + ':', text);
+            showToast('服务器错误 HTTP ' + response.status + '，请查看控制台', 'error');
+            return;
+        }
+
+        var result = await response.json();
+
+        if (result.code === 200) {
+            showToast('状态修改成功', 'success');
+            loadData();
+        } else {
+            showToast(getMsg(result), 'error');
+        }
+    } catch (error) {
+        showToast('网络错误: ' + error.message, 'error');
+    }
+}
+
+// 删除人员
+async function deleteAdmin(id, username) {
+    if (!confirm('确定要删除人员 "' + username + '" 吗？此操作不可恢复！')) {
+        return;
+    }
+    
+    try {
+        var response = await fetch('/admin/admin/' + id, {
+            method: 'DELETE',
+            headers: authHeaders()
+        });
+        
+        var result = await response.json();
+        
+        if (result.code === 200) {
+            showToast('删除成功', 'success');
+            loadData();
+        } else {
+            showToast(getMsg(result), 'error');
+        }
+    } catch (error) {
+        showToast('网络错误', 'error');
+    }
+}
+
+// showToast 已由 common.js 提供
+
+// 初始化
+document.addEventListener('DOMContentLoaded', function() {
+    loadOrgTree();
+    loadData();
+    // 根据权限控制按钮显隐
+    if (parent && parent.applyButtonPermissions) {
+        parent.applyButtonPermissions();
+    }
+    
+    // 弹窗关闭时重置状态
+    var adminModal = document.getElementById('adminModal');
+    adminModal.addEventListener('hidden.bs.modal', function () {
+        // 隐藏标识栏，恢复用户名输入框
+        document.getElementById('editIdentityBar').style.display = 'none';
+        document.getElementById('usernameGroup').style.display = '';
+        
+        document.getElementById('username').readOnly = false;
+        document.getElementById('username').classList.remove('bg-light');
+        document.getElementById('username').required = true;
+        document.getElementById('pwdLabel').classList.add('required');
+        document.getElementById('password').required = true;
+        document.getElementById('password').placeholder = '请输入密码';
+        document.getElementById('pwdHint').textContent = '密码至少6位';
+    });
+});
+</script>
+{/block}

@@ -1,0 +1,401 @@
+{extend name="iframe_layout" /}
+
+{block name="title"}数据备份{/block}
+
+{block name="style"}
+<style>
+/* 表选择列表 */
+.table-check-list {
+    max-height: 240px;
+    overflow-y: auto;
+    border: 1px solid var(--c-border);
+    border-radius: var(--r-md);
+    background: var(--c-bg-hover);
+    margin-bottom: 12px;
+}
+.table-check-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--c-border-light);
+    font-size: 13px;
+    cursor: pointer;
+    transition: background .15s;
+}
+.table-check-item:last-child { border-bottom: none; }
+.table-check-item:hover { background: var(--c-bg-card); }
+.table-check-item input[type="checkbox"] { flex-shrink: 0; }
+.table-check-item .tbl-name { font-weight: 500; }
+.table-check-item .tbl-meta { font-size: 11px; color: var(--c-text-tertiary); margin-left: auto; }
+
+/* 备份文件图标 */
+.backup-file-icon { font-size: 18px; color: var(--c-warning); margin-right: 8px; flex-shrink: 0; }
+
+/* 进度条 */
+.progress-bar-wrap {
+    background: var(--c-bg-hover);
+    border-radius: 10px;
+    height: 6px;
+    overflow: hidden;
+    margin-top: 10px;
+    display: none;
+}
+.progress-bar-inner {
+    height: 100%;
+    border-radius: 10px;
+    background: var(--c-primary);
+    width: 0;
+    transition: width .3s;
+}
+</style>
+{/block}
+
+{block name="content"}
+<div style="display: grid; grid-template-columns: 300px 1fr; gap: 20px; align-items: start;">
+    <!-- 左侧：创建备份 -->
+    <div class="ant-card" style="margin-bottom:0;">
+        <div class="ant-card-head">
+            <span class="ant-card-title"><i class="bi bi-database-add me-1"></i>创建备份</span>
+        </div>
+        <div class="ant-card-body">
+            <p style="font-size:13px; color:var(--c-text-secondary); margin-bottom:10px;">
+                选择要备份的数据表，不选择则备份全部。
+            </p>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+                <label style="font-size:12px;font-weight:500;cursor:pointer;">
+                    <input type="checkbox" id="selectAll" class="form-check-input" checked style="margin-right:4px;">全选 / 取消
+                </label>
+                <span style="font-size:11px;color:var(--c-text-tertiary);">已选 <strong id="checkedCount" style="color:var(--c-primary);">0</strong> 张表</span>
+            </div>
+
+            <div class="table-check-list" id="tableCheckList">
+                <div class="text-center py-3 text-muted" style="font-size:12px;">加载中...</div>
+            </div>
+
+            <div class="progress-bar-wrap" id="backupProgress">
+                <div class="progress-bar-inner" id="progressBar"></div>
+            </div>
+            <div id="backupStatus" style="font-size:12px;color:var(--c-text-tertiary);margin-top:6px;display:none;"></div>
+
+            <button class="btn btn-primary btn-sm w-100 mt-2" onclick="createBackup()">
+                <i class="bi bi-download"></i> 立即备份
+            </button>
+
+            <hr style="margin: 16px 0;">
+
+            <p style="font-size:12px; color:var(--c-text-tertiary);">
+                <i class="bi bi-info-circle"></i> 将 .sql 备份文件放入 <code>backup/</code> 目录后，刷新右侧列表即可看到并恢复。
+            </p>
+        </div>
+    </div>
+
+    <!-- 右侧：备份文件列表 -->
+    <div class="ant-card" style="margin-bottom:0;">
+        <div class="ant-card-head">
+            <span class="ant-card-title"><i class="bi bi-clock-history me-1"></i>备份文件列表</span>
+            <button class="btn btn-default btn-sm" onclick="loadBackupList()" title="刷新">
+                <i class="bi bi-arrow-repeat"></i>
+            </button>
+        </div>
+        <div class="ant-card-body" style="padding:0;">
+            <table class="table table-hover cl-table" style="margin:0;">
+                <thead>
+                    <tr>
+                        <th>文件名</th>
+                        <th style="width:90px;">大小</th>
+                        <th style="width:170px;">备份时间</th>
+                        <th style="width:175px;">操作</th>
+                    </tr>
+                </thead>
+                <tbody id="backupListBody">
+                    <tr><td colspan="4" style="text-align:center;padding:48px;color:var(--c-text-tertiary);">加载中...</td></tr>
+                </tbody>
+            </table>
+            <div class="cl-pagination" id="backupPagination"></div>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script src="/static/admin/js/common.js"></script>
+<script>
+var backupPage = 1;
+var backupPageSize = 10;
+
+// XSS 安全转义
+function escHtml(str) {
+    if (!str) return '';
+    var div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+}
+function escAttr(str) {
+    if (!str) return '';
+    return str.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+}
+
+// 页面加载
+document.addEventListener('DOMContentLoaded', function() {
+    loadTableList();
+    loadBackupList();
+});
+
+// ==================== 数据表列表 ====================
+
+function loadTableList() {
+    adminFetch('/admin/backup/tables')
+    .then(function(result) {
+        if (result.code === 200) {
+            renderTableList(result.data || []);
+        } else {
+            document.getElementById('tableCheckList').innerHTML = '<div class="text-center py-3 text-danger" style="font-size:12px;">加载表列表失败</div>';
+        }
+    })
+    .catch(function() {
+        document.getElementById('tableCheckList').innerHTML = '<div class="text-center py-3 text-danger" style="font-size:12px;">网络错误</div>';
+    });
+}
+
+function renderTableList(tables) {
+    var container = document.getElementById('tableCheckList');
+    if (!tables || tables.length === 0) {
+        container.innerHTML = '<div class="text-center py-3 text-muted" style="font-size:12px;">未找到数据表</div>';
+        return;
+    }
+
+    // 全选行
+    var html = '<div class="table-check-item" style="background:var(--c-primary-bg); border-bottom:1px solid var(--c-border);">' +
+        '<input type="checkbox" id="selectAllCb" class="form-check-input" checked onchange="toggleAllTables(this)">' +
+        '<div><div class="tbl-name">全部表</div></div>' +
+        '<span class="tbl-meta">共 ' + tables.length + ' 张</span>' +
+        '</div>';
+
+    for (var i = 0; i < tables.length; i++) {
+        var t = tables[i];
+        var meta = [t.engine, t.rows > 0 ? (t.rows + ' 行') : '', t.size].filter(function(x) { return x; }).join(' | ');
+        html += '<div class="table-check-item" onclick="toggleTableCheck(this)">' +
+            '<input type="checkbox" class="form-check-input table-check" value="' + escAttr(t.name) + '" checked onclick="event.stopPropagation();updateTableStats()">' +
+            '<div>' +
+                '<div class="tbl-name">' + escHtml(t.name) + '</div>' +
+                (t.comment ? '<div class="tbl-meta" style="margin-left:0;">' + escHtml(t.comment) + '</div>' : '') +
+            '</div>' +
+            '<span class="tbl-meta">' + meta + '</span>' +
+            '</div>';
+    }
+    container.innerHTML = html;
+
+    // 绑定事件
+    document.getElementById('selectAllCb').addEventListener('change', function() {
+        var cbs = document.querySelectorAll('.table-check');
+        for (var i = 0; i < cbs.length; i++) cbs[i].checked = this.checked;
+        updateTableStats();
+    });
+
+    // 同步旧 selectAll
+    var oldSelectAll = document.getElementById('selectAll');
+    oldSelectAll.addEventListener('change', function() {
+        document.getElementById('selectAllCb').checked = this.checked;
+        var cbs = document.querySelectorAll('.table-check');
+        for (var i = 0; i < cbs.length; i++) cbs[i].checked = this.checked;
+        updateTableStats();
+    });
+
+    updateTableStats();
+}
+
+function toggleAllTables(el) {
+    var cbs = document.querySelectorAll('.table-check');
+    for (var i = 0; i < cbs.length; i++) cbs[i].checked = el.checked;
+    document.getElementById('selectAll').checked = el.checked;
+    updateTableStats();
+}
+
+function toggleTableCheck(row) {
+    var cb = row.querySelector('.table-check');
+    cb.checked = !cb.checked;
+    updateTableStats();
+}
+
+function updateTableStats() {
+    var all = document.querySelectorAll('.table-check');
+    var checked = document.querySelectorAll('.table-check:checked');
+    document.getElementById('checkedCount').textContent = checked.length;
+    var selectAll = document.getElementById('selectAllCb');
+    if (selectAll) {
+        selectAll.checked = checked.length === all.length;
+        selectAll.indeterminate = checked.length > 0 && checked.length < all.length;
+    }
+    document.getElementById('selectAll').checked = checked.length === all.length;
+    document.getElementById('selectAll').indeterminate = checked.length > 0 && checked.length < all.length;
+}
+
+// ==================== 创建备份 ====================
+
+function createBackup() {
+    var cbs = document.querySelectorAll('.table-check:checked');
+    var tables = [];
+    for (var i = 0; i < cbs.length; i++) tables.push(cbs[i].value);
+
+    // 全部选中 = 传空数组（全量备份）
+    var allCbs = document.querySelectorAll('.table-check');
+    var isAllSelected = cbs.length === allCbs.length;
+
+    var progressWrap = document.getElementById('backupProgress');
+    var bar = document.getElementById('progressBar');
+    var statusEl = document.getElementById('backupStatus');
+
+    progressWrap.style.display = 'block';
+    statusEl.style.display = 'block';
+    statusEl.textContent = '正在备份...';
+    bar.style.width = '20%';
+
+    var body = isAllSelected ? {} : { tables: tables };
+
+    adminFetch('/admin/backup', {
+        method: 'POST',
+        body: JSON.stringify(body)
+    })
+    .then(function(result) {
+        if (result.code === 200) {
+            bar.style.width = '100%';
+            statusEl.textContent = '备份成功：' + (result.data ? result.data.filename : '');
+            statusEl.style.color = 'var(--c-success)';
+            showToast('备份创建成功', 'success');
+            setTimeout(function() {
+                progressWrap.style.display = 'none';
+                bar.style.width = '0';
+                statusEl.style.display = 'none';
+            }, 2000);
+            loadBackupList();
+        } else {
+            bar.style.width = '0';
+            statusEl.textContent = result.message || '备份失败';
+            statusEl.style.color = 'var(--c-danger)';
+            showToast(result.message || '备份失败', 'error');
+        }
+    })
+    .catch(function() {
+        bar.style.width = '0';
+        statusEl.textContent = '网络错误';
+        statusEl.style.color = 'var(--c-danger)';
+        showToast('网络错误', 'error');
+    });
+}
+
+// ==================== 备份文件列表 ====================
+
+function loadBackupList() {
+    var url = '/admin/backup/list?page=' + backupPage + '&page_size=' + backupPageSize;
+    adminFetch(url)
+    .then(function(result) {
+        if (result.code === 200) {
+            renderBackupList(result.data.list || [], result.data.total || 0, result.data.page || 1);
+        } else {
+            document.getElementById('backupListBody').innerHTML = '<tr><td colspan="4" style="text-align:center;padding:48px;color:var(--c-danger);">加载失败</td></tr>';
+        }
+    })
+    .catch(function() {
+        document.getElementById('backupListBody').innerHTML = '<tr><td colspan="4" style="text-align:center;padding:48px;color:var(--c-danger);">网络错误</td></tr>';
+    });
+}
+
+function renderBackupList(list, total, page) {
+    var tbody = document.getElementById('backupListBody');
+    if (!list || list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:60px 20px;">' +
+            '<div style="display:inline-block;width:56px;height:56px;line-height:56px;border-radius:50%;background:var(--c-bg-hover);margin-bottom:10px;">' +
+            '<i class="bi bi-file-earmark-zip" style="font-size:24px;color:var(--c-text-tertiary);"></i></div>' +
+            '<p style="color:var(--c-text-secondary);font-size:14px;margin:0;">暂无备份文件</p></td></tr>';
+        document.getElementById('backupPagination').innerHTML = '';
+        return;
+    }
+
+    var html = '';
+    for (var i = 0; i < list.length; i++) {
+        var item = list[i];
+        html += '<tr>' +
+            '<td>' +
+                '<i class="backup-file-icon bi bi-file-earmark-zip"></i>' +
+                '<span style="font-size:13px;font-weight:500;">' + escHtml(item.filename) + '</span>' +
+            '</td>' +
+            '<td style="font-size:12.5px;color:var(--c-text-secondary);">' + (item.size || '-') + '</td>' +
+            '<td style="font-size:12.5px;color:var(--c-text-secondary);">' + (item.create_time || '-') + '</td>' +
+            '<td>' +
+                '<div class="action-group" style="flex-wrap:nowrap;">' +
+                    '<a href="/admin/backup/download?filename=' + encodeURIComponent(item.filename) + '" class="btn btn-sm btn-outline-secondary" title="下载"><i class="bi bi-download"></i> 下载</a>' +
+                    '<button class="btn btn-sm btn-outline-success" onclick="restoreBackup(\'' + escAttr(item.filename) + '\')" title="恢复"><i class="bi bi-arrow-counterclockwise"></i> 恢复</button>' +
+                    '<button class="btn btn-sm btn-outline-danger" onclick="deleteBackup(\'' + escAttr(item.filename) + '\')" title="删除"><i class="bi bi-trash"></i> 删除</button>' +
+                '</div>' +
+            '</td>' +
+            '</tr>';
+    }
+    tbody.innerHTML = html;
+
+    // 分页
+    var totalPages = Math.ceil(total / backupPageSize);
+    var pagHtml = '<span class="cl-pagination-total">共 <strong>' + total + '</strong> 个备份</span>';
+    if (totalPages > 1) {
+        pagHtml += '<div class="cl-pagination-right"><nav><ul class="pagination pagination-sm" style="margin:0;">';
+        pagHtml += '<li class="page-item ' + (page <= 1 ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goBackupPage(' + (page - 1) + ')"><i class="bi bi-chevron-left"></i></a></li>';
+        for (var p = 1; p <= totalPages; p++) {
+            if (p === 1 || p === totalPages || (p >= page - 2 && p <= page + 2)) {
+                pagHtml += '<li class="page-item ' + (p === page ? 'active' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goBackupPage(' + p + ')">' + p + '</a></li>';
+            } else if (p === page - 3 || p === page + 3) {
+                pagHtml += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+            }
+        }
+        pagHtml += '<li class="page-item ' + (page >= totalPages ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goBackupPage(' + (page + 1) + ')"><i class="bi bi-chevron-right"></i></a></li>';
+        pagHtml += '</ul></nav></div>';
+    }
+    document.getElementById('backupPagination').innerHTML = pagHtml;
+}
+
+function goBackupPage(page) {
+    backupPage = page;
+    loadBackupList();
+}
+
+// ==================== 恢复备份 ====================
+
+function restoreBackup(filename) {
+    if (!confirm('确定要恢复备份文件 "' + filename + '" 吗？\n\n⚠ 当前数据库将被覆盖，此操作不可撤销！')) return;
+
+    showToast('正在恢复，请稍候...', 'info');
+    adminFetch('/admin/backup/restore', {
+        method: 'POST',
+        body: JSON.stringify({ filename: filename })
+    })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast('恢复成功', 'success');
+        } else {
+            showToast(result.message || '恢复失败', 'error');
+        }
+    })
+    .catch(function() { showToast('网络错误', 'error'); });
+}
+
+// ==================== 删除备份 ====================
+
+function deleteBackup(filename) {
+    if (!confirm('确定要删除备份文件 "' + filename + '" 吗？此操作不可恢复。')) return;
+
+    adminFetch('/admin/backup/delete', {
+        method: 'POST',
+        body: JSON.stringify({ filename: filename })
+    })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast('删除成功', 'success');
+            loadBackupList();
+        } else {
+            showToast(result.message || '删除失败', 'error');
+        }
+    })
+    .catch(function() { showToast('网络错误', 'error'); });
+}
+</script>
+{/block}
