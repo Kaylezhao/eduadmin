@@ -33,6 +33,7 @@ return [
     // 显示错误信息
     'show_error_msg'   => false,
     
-    // JWT密钥 - 必须通过 .env 文件配置 JWT_SECRET，不提供默认值以确保安全
+    // JWT密钥 - 必须通过 .env 文件配置 JWT_SECRET，不提供任何默认值以确保安全
+    // 生产环境强制要求：长度 >= 32 位的随机字符串，AuthService 构造函数会校验
     'jwt_secret'       => env('JWT_SECRET', ''),
 ];

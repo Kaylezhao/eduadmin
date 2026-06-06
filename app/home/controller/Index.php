@@ -10,6 +10,7 @@ use app\admin\model\HomeSolution;
 use app\admin\model\HomeCase;
 use app\admin\model\HomePartner;
 use app\admin\model\HomeStatistic;
+use app\common\service\UrlService;
 use think\facade\View;
 
 /**
@@ -51,6 +52,12 @@ class Index
                 ->limit(6)
                 ->select()
                 ->toArray();
+            
+            // 为推荐文章生成 URL
+            foreach ($recommendArticles as &$article) {
+                $article->url = UrlService::detail($article);
+            }
+            unset($article);
         } catch (\Throwable $e) {}
 
         // 从新表加载首页动态内容

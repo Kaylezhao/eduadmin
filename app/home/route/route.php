@@ -39,6 +39,9 @@ Route::group('api', function () {
 
     // 系统配置
     Route::get('config', 'Api/config');
+    
+    // 提交咨询表单
+    Route::post('consultation', 'Api/submitConsultation');
 })->allowCrossDomain();
 
 // ==================== SEO 工具 ====================
@@ -74,6 +77,49 @@ Route::get('article/<id>', function ($id) {
 Route::get('page/<alias>', function ($alias) {
     return redirect('/' . $alias, 301);
 })->pattern(['alias' => '[a-zA-Z0-9_-]+']);
+
+// ==================== 院校库专用路由 ====================
+
+// 院校列表
+Route::get('schools', 'School/index');
+
+// 院校搜索
+Route::get('schools/search', 'School/search');
+
+// 按国家筛选
+Route::get('schools/country/<countryId>', 'School/byCountry')
+    ->pattern(['countryId' => '\d+']);
+
+// 院校详情（必须在CMS动态路由之前）
+Route::get('schools/<slug>', 'School/detail')
+    ->pattern(['slug' => '[a-zA-Z0-9_-]+']);
+
+// ==================== 留学项目专用路由 ====================
+
+// 项目列表
+Route::get('programs', 'Program/index');
+
+// 项目搜索
+Route::get('programs/search', 'Program/search');
+
+// 按分类筛选
+Route::get('programs/category/<category>', 'Program/byCategory');
+
+// 项目详情（必须在CMS动态路由之前）
+Route::get('programs/<slug>', 'Program/detail')
+    ->pattern(['slug' => '[a-zA-Z0-9_-]+']);
+
+// ==================== 留学国家专用路由 ====================
+
+// 国家列表
+Route::get('countries', 'Country/index');
+
+// 国家搜索
+Route::get('countries/search', 'Country/search');
+
+// 国家详情
+Route::get('countries/<slug>', 'Country/detail')
+    ->pattern(['slug' => '[a-zA-Z0-9_-]+']);
 
 // ==================== CMS 动态路由（兜底，放最后） ====================
 // 匹配顺序：分页 > 详情 > 列表，确保 /news/page/2 不会被 /news/<slug> 误匹配

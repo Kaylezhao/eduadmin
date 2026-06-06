@@ -1,0 +1,675 @@
+{extend name="base" /}
+
+{block name="head"}
+<meta name="keywords" content="{$content.seo_keywords|default=$school.name}">
+<meta name="description" content="{$content.seo_description|default=$school.name}">
+{/block}
+
+{block name="content"}
+<!-- 院校头部 -->
+<section class="school-detail-header">
+    <div class="hero-gradient-bg">
+        <div class="container">
+            <nav aria-label="breadcrumb" class="mb-3">
+                <ol class="breadcrumb mb-0">
+                    <li class="breadcrumb-item"><a href="/">首页</a></li>
+                    <li class="breadcrumb-item"><a href="/schools">院校库</a></li>
+                    <li class="breadcrumb-item active">{$school.name}</li>
+                </ol>
+            </nav>
+            
+            <div class="school-header-content">
+                <div class="school-header-left">
+                    {if $school.logo}
+                    <img src="{$school.logo}" alt="{$school.name}" class="school-logo-large">
+                    {else/}
+                    <div class="school-logo-large-placeholder">
+                        <i class="bi bi-building"></i>
+                    </div>
+                    {/if}
+                    
+                    <div>
+                        <h1 class="school-title">{$school.name}</h1>
+                        {if $school.city}
+                        <p class="school-location">
+                            <i class="bi bi-geo-alt-fill"></i> 
+                            {if $country}{$country.name}{/if} · {$school.city}
+                        </p>
+                        {/if}
+                        
+                        <div class="school-badges-detail">
+                            {if $school.is_recommend==1}
+                            <span class="badge badge-recommend">
+                                <i class="bi bi-star-fill"></i> 推荐院校
+                            </span>
+                            {/if}
+                            {if $school.is_hot==1}
+                            <span class="badge badge-hot">
+                                <i class="bi bi-fire"></i> 热门院校
+                            </span>
+                            {/if}
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="school-header-right">
+                    {if $school.official_website}
+                    <a href="{$school.official_website}" target="_blank" class="btn btn-light">
+                        <i class="bi bi-globe"></i> 官方网站
+                    </a>
+                    {/if}
+                    <button class="btn btn-warning" onclick="showConsultationForm()">
+                        <i class="bi bi-chat-dots-fill"></i> 在线咨询
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 核心信息卡片 -->
+<section class="school-info-cards">
+    <div class="container">
+        <div class="info-cards-grid">
+            {if $school.qs_ranking}
+            <div class="info-card">
+                <div class="info-card-icon">
+                    <i class="bi bi-trophy-fill"></i>
+                </div>
+                <div class="info-card-content">
+                    <div class="info-label">QS世界排名</div>
+                    <div class="info-value">#{$school.qs_ranking}</div>
+                </div>
+            </div>
+            {/if}
+            
+            {if $school.tuition_range}
+            <div class="info-card">
+                <div class="info-card-icon">
+                    <i class="bi bi-cash-stack"></i>
+                </div>
+                <div class="info-card-content">
+                    <div class="info-label">学费范围</div>
+                    <div class="info-value">{$school.tuition_range}</div>
+                </div>
+            </div>
+            {/if}
+            
+            {if $school.established_year}
+            <div class="info-card">
+                <div class="info-card-icon">
+                    <i class="bi bi-calendar-check"></i>
+                </div>
+                <div class="info-card-content">
+                    <div class="info-label">建校年份</div>
+                    <div class="info-value">{$school.established_year}年</div>
+                </div>
+            </div>
+            {/if}
+            
+            {if $school.admission_rate}
+            <div class="info-card">
+                <div class="info-card-icon">
+                    <i class="bi bi-percent"></i>
+                </div>
+                <div class="info-card-content">
+                    <div class="info-label">录取率</div>
+                    <div class="info-value">{$school.admission_rate}</div>
+                </div>
+            </div>
+            {/if}
+        </div>
+    </div>
+</section>
+
+<!-- 院校详细介绍 -->
+<section class="school-detail-content">
+    <div class="container">
+        <div class="row">
+            <!-- 左侧：详细介绍 -->
+            <div class="col-lg-8">
+                <!-- 院校简介 -->
+                {if $school.introduction}
+                <div class="detail-section">
+                    <h2 class="section-title">
+                        <i class="bi bi-book"></i> 院校简介
+                    </h2>
+                    <div class="section-content">
+                        {$school.introduction|raw}
+                    </div>
+                </div>
+                {/if}
+                
+                <!-- 院校特色 -->
+                {if $school.features}
+                <div class="detail-section">
+                    <h2 class="section-title">
+                        <i class="bi bi-star"></i> 院校特色
+                    </h2>
+                    <div class="section-content">
+                        <ul class="feature-list">
+                            {foreach explode('\n', $school.features) item="feature"}
+                            {if $feature}
+                            <li>
+                                <i class="bi bi-check-circle-fill"></i>
+                                {$feature}
+                            </li>
+                            {/if}
+                            {/foreach}
+                        </ul>
+                    </div>
+                </div>
+                {/if}
+                
+                <!-- 住宿信息 -->
+                {if $school.accommodation}
+                <div class="detail-section">
+                    <h2 class="section-title">
+                        <i class="bi bi-house"></i> 住宿信息
+                    </h2>
+                    <div class="section-content">
+                        {$school.accommodation|nl2br}
+                    </div>
+                </div>
+                {/if}
+                
+                <!-- 热门专业 -->
+                {if $school.popular_programs}
+                <div class="detail-section">
+                    <h2 class="section-title">
+                        <i class="bi bi-mortarboard"></i> 热门专业
+                    </h2>
+                    <div class="section-content">
+                        <div class="program-tags">
+                            {foreach explode('\n', $school.popular_programs) item="program"}
+                            {if $program}
+                            <span class="program-tag">{$program}</span>
+                            {/if}
+                            {/foreach}
+                        </div>
+                    </div>
+                </div>
+                {/if}
+                
+                <!-- 申请要求 -->
+                {if $school.language_requirement}
+                <div class="detail-section">
+                    <h2 class="section-title">
+                        <i class="bi bi-file-earmark-text"></i> 语言要求
+                    </h2>
+                    <div class="section-content">
+                        {$school.language_requirement|nl2br}
+                    </div>
+                </div>
+                {/if}
+                
+                {if $school.application_deadline}
+                <div class="detail-section">
+                    <h2 class="section-title">
+                        <i class="bi bi-clock"></i> 申请截止日期
+                    </h2>
+                    <div class="section-content">
+                        <div class="deadline-alert">
+                            <i class="bi bi-exclamation-circle"></i>
+                            {$school.application_deadline}
+                        </div>
+                    </div>
+                </div>
+                {/if}
+            </div>
+            
+            <!-- 右侧：侧边栏 -->
+            <div class="col-lg-4">
+                <!-- 基本信息 -->
+                <div class="sidebar-card">
+                    <h3 class="sidebar-title">基本信息</h3>
+                    <table class="info-table">
+                        {if $school.official_website}
+                        <tr>
+                            <td class="label">官方网站</td>
+                            <td><a href="{$school.official_website}" target="_blank">{$school.official_website}</a></td>
+                        </tr>
+                        {/if}
+                        {if $school.address}
+                        <tr>
+                            <td class="label">地址</td>
+                            <td>{$school.address}</td>
+                        </tr>
+                        {/if}
+                        {if $school.campus_area}
+                        <tr>
+                            <td class="label">校园面积</td>
+                            <td>{$school.campus_area}</td>
+                        </tr>
+                        {/if}
+                        {if $school.student_faculty_ratio}
+                        <tr>
+                            <td class="label">师生比</td>
+                            <td>{$school.student_faculty_ratio}</td>
+                        </tr>
+                        {/if}
+                        {if $school.international_students}
+                        <tr>
+                            <td class="label">国际学生</td>
+                            <td>{$school.international_students}</td>
+                        </tr>
+                        {/if}
+                        {if $school.living_cost}
+                        <tr>
+                            <td class="label">生活成本</td>
+                            <td>{$school.living_cost}</td>
+                        </tr>
+                        {/if}
+                    </table>
+                </div>
+                
+                <!-- 在线咨询 -->
+                <div class="sidebar-card consultation-card">
+                    <h3 class="sidebar-title">
+                        <i class="bi bi-chat-dots"></i> 在线咨询
+                    </h3>
+                    <form id="consultationForm" onsubmit="submitConsultation(event)">
+                        <input type="hidden" name="target_school" value="{$school.content_id}">
+                        <input type="hidden" name="source" value="院校详情">
+                        
+                        <div class="mb-3">
+                            <label class="form-label">姓名 *</label>
+                            <input type="text" class="form-control" name="name" required>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">手机号 *</label>
+                            <input type="tel" class="form-control" name="phone" required>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">邮箱</label>
+                            <input type="email" class="form-control" name="email">
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">计划入学时间</label>
+                            <select class="form-select" name="intake_time">
+                                <option value="">请选择</option>
+                                <option value="2026秋季">2026秋季</option>
+                                <option value="2027春季">2027春季</option>
+                                <option value="2027秋季">2027秋季</option>
+                                <option value="2028春季">2028春季</option>
+                                <option value="待定">待定</option>
+                            </select>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">留言内容</label>
+                            <textarea class="form-control" name="message" rows="3" placeholder="请描述您的留学需求..."></textarea>
+                        </div>
+                        
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="bi bi-send"></i> 提交咨询
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 相关推荐 -->
+{notempty name="related"}
+<section class="related-schools">
+    <div class="container">
+        <h2 class="section-title text-center mb-4">
+            <i class="bi bi-stars"></i> 相关推荐院校
+        </h2>
+        <div class="school-grid">
+            {foreach name="related" item="item"}
+            <div class="school-card-small">
+                {if $item.school_data.logo}
+                <img src="{$item.school_data.logo}" alt="{$item.school_data.name}" class="school-logo-small">
+                {else/}
+                <div class="school-logo-small-placeholder">
+                    <i class="bi bi-building"></i>
+                </div>
+                {/if}
+                <h4 class="school-name-small">
+                    <a href="{$item.url}">{$item.school_data.name}</a>
+                </h4>
+                {if $item.school_data.qs_ranking}
+                <div class="school-ranking-small">
+                    QS排名: #{$item.school_data.qs_ranking}
+                </div>
+                {/if}
+                <a href="{$item.url}" class="btn btn-link btn-sm">
+                    查看详情 <i class="bi bi-arrow-right"></i>
+                </a>
+            </div>
+            {/foreach}
+        </div>
+    </div>
+</section>
+{/notempty}
+
+<style>
+/* Hero头部 */
+.school-detail-header {
+    padding: 0;
+    margin-bottom: 0;
+}
+
+.school-header-content {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    color: #fff;
+    padding: 2rem 0;
+}
+
+.school-header-left {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+}
+
+.school-logo-large {
+    width: 100px;
+    height: 100px;
+    object-fit: contain;
+    background: #fff;
+    border-radius: 12px;
+    padding: 1rem;
+}
+
+.school-logo-large-placeholder {
+    width: 100px;
+    height: 100px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 3rem;
+}
+
+.school-title {
+    font-size: 2rem;
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+}
+
+.school-location {
+    font-size: 1.1rem;
+    opacity: 0.9;
+    margin-bottom: 1rem;
+}
+
+.school-badges-detail {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.school-header-right {
+    display: flex;
+    gap: 1rem;
+}
+
+/* 核心信息卡片 */
+.school-info-cards {
+    margin: -3rem 0 2rem;
+    position: relative;
+    z-index: 10;
+}
+
+.info-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1.5rem;
+}
+
+.info-card {
+    background: #fff;
+    padding: 1.5rem;
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.info-card-icon {
+    width: 50px;
+    height: 50px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 1.5rem;
+}
+
+.info-label {
+    font-size: 0.85rem;
+    color: #999;
+    margin-bottom: 0.3rem;
+}
+
+.info-value {
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #333;
+}
+
+/* 详细内容 */
+.school-detail-content {
+    padding: 3rem 0;
+}
+
+.detail-section {
+    background: #fff;
+    padding: 2rem;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+    margin-bottom: 2rem;
+}
+
+.section-title {
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 1.5rem;
+    padding-bottom: 0.8rem;
+    border-bottom: 2px solid #f0f0f0;
+}
+
+.section-title i {
+    color: #667eea;
+    margin-right: 0.5rem;
+}
+
+.section-content {
+    color: #666;
+    line-height: 1.8;
+}
+
+.feature-list {
+    list-style: none;
+    padding: 0;
+}
+
+.feature-list li {
+    padding: 0.5rem 0;
+    padding-left: 1.5rem;
+    position: relative;
+}
+
+.feature-list li i {
+    position: absolute;
+    left: 0;
+    color: #52c41a;
+}
+
+.program-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.program-tag {
+    background: #f0f7ff;
+    color: #1677ff;
+    padding: 0.4rem 1rem;
+    border-radius: 20px;
+    font-size: 0.9rem;
+}
+
+.deadline-alert {
+    background: #fff7e6;
+    border-left: 4px solid #faad14;
+    padding: 1rem;
+    border-radius: 4px;
+    color: #d46b08;
+}
+
+/* 侧边栏 */
+.sidebar-card {
+    background: #fff;
+    padding: 1.5rem;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+    margin-bottom: 2rem;
+    position: sticky;
+    top: 100px;
+}
+
+.sidebar-title {
+    font-size: 1.2rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    padding-bottom: 0.8rem;
+    border-bottom: 2px solid #f0f0f0;
+}
+
+.sidebar-title i {
+    color: #667eea;
+    margin-right: 0.5rem;
+}
+
+.info-table {
+    width: 100%;
+}
+
+.info-table td {
+    padding: 0.8rem 0;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.info-table .label {
+    color: #999;
+    width: 100px;
+    vertical-align: top;
+}
+
+.consultation-card {
+    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+}
+
+/* 相关推荐 */
+.related-schools {
+    padding: 3rem 0;
+    background: #f8f9fa;
+}
+
+.school-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 1.5rem;
+}
+
+.school-card-small {
+    background: #fff;
+    padding: 1.5rem;
+    border-radius: 12px;
+    text-align: center;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+}
+
+.school-logo-small,
+.school-logo-small-placeholder {
+    width: 80px;
+    height: 80px;
+    margin: 0 auto 1rem;
+    object-fit: contain;
+    border-radius: 8px;
+}
+
+.school-logo-small {
+    background: #f5f5f5;
+}
+
+.school-logo-small-placeholder {
+    background: #f5f5f5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    color: #999;
+}
+
+.school-name-small {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.school-name-small a {
+    color: #333;
+    text-decoration: none;
+}
+
+.school-name-small a:hover {
+    color: #1677ff;
+}
+
+.school-ranking-small {
+    font-size: 0.85rem;
+    color: #666;
+    margin-bottom: 1rem;
+}
+</style>
+
+<script>
+// 提交咨询
+function submitConsultation(event) {
+    event.preventDefault();
+    
+    const form = event.target;
+    const formData = new FormData(form);
+    const data = {};
+    
+    for (let [key, value] of formData.entries()) {
+        data[key] = value;
+    }
+    
+    fetch('/api/consultation', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data)
+    })
+    .then(response => response.json())
+    .then(res => {
+        if (res.code === 0) {
+            alert('提交成功！我们的顾问将尽快与您联系。');
+            form.reset();
+        } else {
+            alert(res.msg || '提交失败，请稍后重试');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('提交失败，请稍后重试');
+    });
+}
+</script>
+{/block}

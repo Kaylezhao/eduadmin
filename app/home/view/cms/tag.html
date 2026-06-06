@@ -18,7 +18,7 @@
                     {notempty name="list"}
                     <div class="article-list">
                         {foreach name="list" item="item"}
-                        <a href="{\app\common\service\UrlService::detail($item)}" class="article-list-item">
+                        <a href="{$item.url|default=''}" class="article-list-item">
                             <div class="ali-thumb">
                                 {notempty name="item.thumb"}
                                 <img src="{$item.thumb}" alt="{$item.title}">

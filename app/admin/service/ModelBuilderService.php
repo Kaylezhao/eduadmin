@@ -9,9 +9,56 @@ use think\facade\Db;
 
 /**
  * 模型构建器服务 — 动态建表 + ALTER TABLE + 版本管理
+ * 
+ * 安全加固：
+ * - slug/字段名只允许小写字母 + 数字 + 下划线，不能以数字开头
+ * - 字段类型使用固定白名单映射，不允许前端传 SQL 片段
+ * - 禁止使用数据库保留字
+ * - comment 中的单引号转义防 SQL 注入
  */
 class ModelBuilderService
 {
+    /** MySQL 保留字黑名单（常用） */
+    private const RESERVED_WORDS = [
+        'add', 'all', 'alter', 'and', 'as', 'asc', 'between', 'by', 'call', 'case',
+        'check', 'column', 'condition', 'constraint', 'create', 'cross', 'current',
+        'database', 'default', 'delete', 'desc', 'describe', 'distinct', 'drop',
+        'else', 'end', 'exists', 'false', 'fetch', 'for', 'foreign', 'from', 'full',
+        'group', 'having', 'if', 'in', 'index', 'inner', 'insert', 'into', 'is',
+        'join', 'key', 'left', 'like', 'limit', 'lock', 'long', 'match', 'not',
+        'null', 'on', 'or', 'order', 'out', 'primary', 'range', 'references',
+        'rename', 'replace', 'right', 'select', 'set', 'show', 'table', 'then',
+        'to', 'trigger', 'true', 'union', 'unique', 'unlock', 'update', 'using',
+        'values', 'when', 'where', 'with',
+    ];
+
+    /**
+     * 校验 slug/表名片段是否安全
+     * 规则：只允许小写字母 + 数字 + 下划线，不能以数字开头
+     */
+    protected function validateSlug(string $slug): void
+    {
+        if (!preg_match('/^[a-z][a-z0-9_]*$/', $slug)) {
+            throw new \RuntimeException('模型标识(slug)只允许小写字母、数字、下划线，且不能以数字开头: ' . $slug);
+        }
+        if (in_array(strtolower($slug), self::RESERVED_WORDS)) {
+            throw new \RuntimeException('模型标识不能使用数据库保留字: ' . $slug);
+        }
+    }
+
+    /**
+     * 校验字段名是否安全
+     * 规则：只允许小写字母 + 数字 + 下划线，不能以数字开头
+     */
+    protected function validateFieldName(string $name): void
+    {
+        if (!preg_match('/^[a-z][a-z0-9_]*$/', $name)) {
+            throw new \RuntimeException('字段名只允许小写字母、数字、下划线，且不能以数字开头: ' . $name);
+        }
+        if (in_array(strtolower($name), self::RESERVED_WORDS)) {
+            throw new \RuntimeException('字段名不能使用数据库保留字: ' . $name);
+        }
+    }
     /**
      * 创建模型（含建表 + 初始版本）
      */
@@ -91,6 +138,9 @@ class ModelBuilderService
      */
     public function createExtensionTable(int $modelId, string $slug, array $fields): void
     {
+        // 安全校验 slug
+        $this->validateSlug($slug);
+
         $tableName = 'cms_content_' . $slug;
 
         // 检查表是否存在
@@ -105,7 +155,9 @@ class ModelBuilderService
             "`content_id` int(11) NOT NULL COMMENT '关联内容ID'",
         ];
 
+        // 校验所有字段名安全性
         foreach ($fields as $field) {
+            $this->validateFieldName($field['name']);
             $columns[] = $this->buildColumnSql($field);
         }
 
@@ -127,6 +179,11 @@ class ModelBuilderService
      */
     public function updateExtensionTable(string $oldSlug, string $newSlug, array $oldFields, array $newFields): void
     {
+        // 安全校验 slug
+        $this->validateSlug($newSlug);
+        if ($oldSlug !== $newSlug) {
+            $this->validateSlug($oldSlug);
+        }
         // 重命名表（如果 slug 变更）
         if ($oldSlug !== $newSlug) {
             $oldTable = 'cms_content_' . $oldSlug;
@@ -150,9 +207,10 @@ class ModelBuilderService
             $newFieldMap[$f['name']] = $f;
         }
 
-        // 新增字段
+        // 新增字段（校验字段名安全性）
         $addedFields = array_diff_key($newFieldMap, $oldFieldMap);
         foreach ($addedFields as $field) {
+            $this->validateFieldName($field['name']);
             $colSql = $this->buildColumnSql($field);
             Db::execute("ALTER TABLE `{$tableName}` ADD COLUMN {$colSql}");
         }
@@ -171,7 +229,8 @@ class ModelBuilderService
     protected function buildColumnSql(array $field): string
     {
         $name = $field['name'];
-        $comment = $field['label'] ?? $name;
+        // comment 中的单引号转义，防止 SQL 注入
+        $comment = addslashes($field['label'] ?? $name);
 
         $typeMap = [
             'text'      => "varchar(255) DEFAULT ''",

@@ -27,12 +27,12 @@ class Cms
     /**
      * 栏目列表页
      */
-    public function list(string $channelSlug)
+    public function list(string $channel)
     {
         $this->assignCommon();
 
         // 查找栏目
-        $channel = CmsChannel::where('slug', $channelSlug)
+        $channel = CmsChannel::where('slug', $channel)
             ->where('status', 1)
             ->where('is_hidden', 0)
             ->find();
@@ -77,6 +77,12 @@ class Cms
         // 预加载栏目 slug 以生成 URL
         UrlService::preloadChannels([$channel->id]);
 
+        // 为每个内容项生成 URL
+        foreach ($list as &$item) {
+            $item->url = UrlService::detail($item);
+        }
+        unset($item);
+
         // 子栏目
         $children = [];
         try {
@@ -120,15 +126,15 @@ class Cms
     /**
      * 内容详情页
      */
-    public function detail(string $channelSlug, string $contentSlug)
+    public function detail(string $channel, string $slug)
     {
         $this->assignCommon();
 
         // 去掉可能存在的 .html 后缀（ThinkPHP 路由已处理，但做防御）
-        $contentSlug = str_replace('.html', '', $contentSlug);
+        $slug = str_replace('.html', '', $slug);
 
         // 查找栏目
-        $channel = CmsChannel::where('slug', $channelSlug)
+        $channel = CmsChannel::where('slug', $channel)
             ->where('status', 1)
             ->find();
 
@@ -139,10 +145,10 @@ class Cms
         // 查找内容（先按 slug，再按 id 回退）
         $content = CmsContent::with(['tags'])->where('channel_id', $channel->id)
             ->where('status', CmsContent::STATUS_PUBLISHED)
-            ->where(function ($query) use ($contentSlug) {
-                $query->where('slug', $contentSlug);
-                if (is_numeric($contentSlug)) {
-                    $query->whereOr('id', (int)$contentSlug);
+            ->where(function ($query) use ($slug) {
+                $query->where('slug', $slug);
+                if (is_numeric($slug)) {
+                    $query->whereOr('id', (int)$slug);
                 }
             })
             ->find();
@@ -152,7 +158,7 @@ class Cms
         }
 
         // 如果 slug 不匹配，301 重定向到规范 URL
-        if ($content->slug && $content->slug !== $contentSlug && !is_numeric($contentSlug)) {
+        if ($content->slug && $content->slug !== $slug && !is_numeric($slug)) {
             $canonicalUrl = UrlService::detail($content);
             return redirect($canonicalUrl, 301);
         }
@@ -176,6 +182,10 @@ class Cms
                 ->where('id', '>', $content->id)
                 ->order('id', 'asc')
                 ->find();
+            
+            // 为上下篇生成 URL
+            if ($prevContent) $prevContent->url = UrlService::detail($prevContent);
+            if ($nextContent) $nextContent->url = UrlService::detail($nextContent);
         } catch (\Throwable $e) {}
 
         // 相关文章（同栏目下其他内容）
@@ -187,6 +197,12 @@ class Cms
                 ->order('published_at', 'desc')
                 ->limit(5)
                 ->select();
+            
+            // 为相关文章生成 URL
+            foreach ($relatedList as &$rel) {
+                $rel->url = UrlService::detail($rel);
+            }
+            unset($rel);
         } catch (\Throwable $e) {}
 
         // 兄弟栏目（侧边栏导航）
@@ -320,6 +336,12 @@ class Cms
             ]);
         UrlService::preloadChannels(array_unique(array_column($list->items() ?: [], 'channel_id')));
 
+        // 为标签内容生成 URL
+        foreach ($list as &$item) {
+            $item->url = UrlService::detail($item);
+        }
+        unset($item);
+
         $navCategories = $this->getCachedNavCategories();
 
         // 热门标签
@@ -365,6 +387,12 @@ class Cms
                     'page'      => $page,
                 ]);
             UrlService::preloadChannels(array_unique(array_column($list->items() ?: [], 'channel_id')));
+            
+            // 为搜索结果生成 URL
+            foreach ($list as &$item) {
+                $item->url = UrlService::detail($item);
+            }
+            unset($item);
         }
 
         $navCategories = $this->getCachedNavCategories();
@@ -388,13 +416,13 @@ class Cms
      */
     protected function getCachedNavCategories(): array
     {
-        return Cache::remember('home_nav_categories', 300, function () {
+        return Cache::remember('home_nav_categories', function () {
             try {
                 return CmsChannel::getTree(0);
             } catch (\Throwable $e) {
                 return [];
             }
-        });
+        }, 300);
     }
 
     /**
@@ -402,12 +430,12 @@ class Cms
      */
     protected function getCachedHotTags(): array
     {
-        return Cache::remember('home_hot_tags', 600, function () {
+        return Cache::remember('home_hot_tags', function () {
             try {
                 return CmsTag::order('count', 'desc')->limit(20)->select()->toArray();
             } catch (\Throwable $e) {
                 return [];
             }
-        });
+        }, 600);
     }
 }

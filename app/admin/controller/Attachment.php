@@ -7,6 +7,11 @@ use app\admin\model\Attachment as AttachmentModel;
 
 /**
  * 附件管理控制器
+ * 
+ * 安全措施：
+ * - 单删/批量删除统一使用 safeDeleteFile()，含 realpath 路径穿越校验
+ * - 上传同时校验扩展名、MIME、文件大小，禁止可执行脚本类文件
+ * - 上传后图片重采样防图片木马
  */
 class Attachment extends BaseController
 {
@@ -73,6 +78,8 @@ class Attachment extends BaseController
 
     /**
      * 上传文件
+     * 
+     * 安全加固：扩展名 + MIME + 大小三重校验，禁止可执行脚本类文件
      */
     public function upload()
     {
@@ -81,11 +88,19 @@ class Attachment extends BaseController
             return $this->error('请选择要上传的文件');
         }
 
-        // 验证文件
+        // 禁止的可执行扩展名黑名单
+        $blockedExtensions = ['php', 'phtml', 'phar', 'js', 'html', 'htm', 'shtml', 'sh', 'bat', 'exe', 'com', 'dll', 'asp', 'aspx', 'jsp', 'cgi'];
+        $originalExt = strtolower($file->getOriginalExtension());
+        if (in_array($originalExt, $blockedExtensions)) {
+            return $this->error('禁止上传可执行脚本类文件: ' . $originalExt);
+        }
+
+        // 验证文件（扩展名 + 大小）
         try {
             validate(['file' => [
                 'fileSize' => 10 * 1024 * 1024, // 10MB
                 'fileExt'  => 'jpg,jpeg,png,gif,bmp,webp,mp4,mp3,doc,docx,xls,xlsx,pdf,zip,rar',
+                'fileMime' => 'image/jpeg,image/png,image/gif,image/bmp,image/webp,video/mp4,audio/mpeg,audio/mp3,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/pdf,application/zip,application/x-rar-compressed',
             ]])->check(['file' => $file]);
         } catch (\Exception $e) {
             return $this->error($e->getMessage());
@@ -140,12 +155,8 @@ class Attachment extends BaseController
             return $this->error('附件不存在');
         }
 
-        // 删除物理文件（路径穿越防护）
-        $uploadsDir = realpath(public_path() . 'uploads');
-        $filePath = realpath(public_path() . ltrim($attachment['path'], '/'));
-        if ($filePath && $uploadsDir && str_starts_with($filePath, $uploadsDir) && file_exists($filePath)) {
-            unlink($filePath);
-        }
+        // 使用统一安全方法删除物理文件
+        $this->safeDeleteFile($attachment['path']);
 
         $fileName = $attachment['name'];
         $attachment->delete();
@@ -169,11 +180,8 @@ class Attachment extends BaseController
         $attachments = AttachmentModel::whereIn('id', $ids)->select();
 
         foreach ($attachments as $attachment) {
-            // 删除物理文件
-            $filePath = public_path() . ltrim($attachment['path'], '/');
-            if (file_exists($filePath)) {
-                unlink($filePath);
-            }
+            // 使用统一安全方法删除物理文件（含路径穿越校验）
+            $this->safeDeleteFile($attachment['path']);
             $attachment->delete();
         }
 
@@ -181,5 +189,27 @@ class Attachment extends BaseController
         $this->log('批量删除附件', '批量删除了 ' . count($ids) . ' 个附件');
 
         return $this->success(null, '删除成功');
+    }
+
+    /**
+     * 安全删除物理文件（统一路径穿越防护）
+     * 
+     * 使用 realpath() 确保目标文件必须位于 public/uploads/ 目录内
+     * 
+     * @param string $relativePath 数据库存储的相对路径
+     */
+    private function safeDeleteFile(string $relativePath): void
+    {
+        if (empty($relativePath)) {
+            return;
+        }
+
+        $uploadsDir = realpath(public_path() . 'uploads');
+        $filePath = realpath(public_path() . ltrim($relativePath, '/'));
+
+        // 三重校验：路径存在 + 在 uploads 目录内 + 文件确实存在
+        if ($filePath && $uploadsDir && str_starts_with($filePath, $uploadsDir) && file_exists($filePath)) {
+            unlink($filePath);
+        }
     }
 }

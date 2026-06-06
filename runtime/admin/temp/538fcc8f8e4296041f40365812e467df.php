@@ -1,4 +1,4 @@
-<?php /*a:1:{s:61:"D:\phpstudy_pro\WWW\tpadmin\eduadmin\app\admin\view\main.html";i:1778680052;}*/ ?>
+<?php /*a:1:{s:61:"D:\phpstudy_pro\WWW\tpadmin\eduadmin\app\admin\view\main.html";i:1780729362;}*/ ?>
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -294,6 +294,8 @@
             .topbar-mobile-btn { display: flex; }
         }
     </style>
+    <!-- UI 组件样式 -->
+    <link rel="stylesheet" href="/static/admin/css/ui.css">
 </head>
 <body>
 <div class="app">
@@ -386,6 +388,7 @@
 <!-- ========== Scripts ========== -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="/static/admin/js/common.js?v=<?php echo filemtime(app()->getRootPath().'public/static/admin/js/common.js'); ?>"></script>
+<script src="/static/admin/js/ui.js"></script>
 <script>
 'use strict';
 
@@ -398,17 +401,6 @@ function getCsrfToken() {
         if (c.indexOf(name) === 0) return c.substring(name.length);
     }
     return '';
-}
-
-function showToast(msg, type, dur) {
-    type = type || 'success'; dur = dur || 3000;
-    var c = document.getElementById('toastContainer');
-    var el = document.createElement('div');
-    el.className = 'alert alert-' + type + ' alert-dismissible fade show shadow-sm';
-    el.style.cssText = 'min-width:280px;margin-bottom:8px;font-size:13px;';
-    el.innerHTML = msg + '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
-    c.appendChild(el);
-    setTimeout(function() { if (el.parentNode) el.remove(); }, dur);
 }
 
 /* ===== Navigation ===== */

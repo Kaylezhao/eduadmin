@@ -268,7 +268,7 @@
         <div class="row g-4">
             {foreach name="recommendArticles" item="article"}
             <div class="col-md-6 col-lg-4">
-                <a href="{\app\common\service\UrlService::detail($article)}" class="article-card">
+                <a href="{$article.url|default=''}" class="article-card">
                     <div class="article-thumb">
                         {notempty name="article.cover_image"}
                         <img src="{$article.cover_image}" alt="{$article.title}">

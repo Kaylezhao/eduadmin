@@ -1,0 +1,748 @@
+{extend name="base" /}
+
+{block name="head"}
+<meta name="keywords" content="{$content.seo_keywords|default=$program.name}">
+<meta name="description" content="{$content.seo_description|default=$program.name}">
+{/block}
+
+{block name="content"}
+<!-- 项目头部 -->
+<section class="program-detail-header">
+    <div class="hero-gradient-bg">
+        <div class="container">
+            <nav aria-label="breadcrumb" class="mb-3">
+                <ol class="breadcrumb mb-0">
+                    <li class="breadcrumb-item"><a href="/">首页</a></li>
+                    <li class="breadcrumb-item"><a href="/programs">留学项目</a></li>
+                    <li class="breadcrumb-item active">{$program.name}</li>
+                </ol>
+            </nav>
+            
+            <div class="program-header-content">
+                <div class="program-header-left">
+                    {if $program.cover}
+                    <img src="{$program.cover}" alt="{$program.name}" class="program-logo-large">
+                    {elseif $program.icon/}
+                    <img src="{$program.icon}" alt="{$program.name}" class="program-logo-large">
+                    {else/}
+                    <div class="program-logo-large-placeholder">
+                        <i class="bi bi-book"></i>
+                    </div>
+                    {/if}
+                    
+                    <div>
+                        <div class="program-category-badge">{$program.category}</div>
+                        <h1 class="program-title">{$program.name}</h1>
+                        {if $program.degree_level}
+                        <p class="program-degree-level">
+                            <i class="bi bi-award-fill"></i> {$program.degree_level}
+                        </p>
+                        {/if}
+                        
+                        <div class="program-badges-detail">
+                            {if $program.is_recommend==1}
+                            <span class="badge badge-recommend">
+                                <i class="bi bi-star-fill"></i> 推荐
+                            </span>
+                            {/if}
+                            {if $program.is_hot==1}
+                            <span class="badge badge-hot">
+                                <i class="bi bi-fire"></i> 热门
+                            </span>
+                            {/if}
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="program-header-right">
+                    <button class="btn btn-warning" onclick="showConsultationForm()">
+                        <i class="bi bi-chat-dots-fill"></i> 立即咨询
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 核心信息卡片 -->
+<section class="program-info-cards">
+    <div class="container">
+        <div class="info-cards-grid">
+            {if $program.duration}
+            <div class="info-card">
+                <div class="info-card-icon">
+                    <i class="bi bi-clock-fill"></i>
+                </div>
+                <div class="info-card-content">
+                    <div class="info-label">项目时长</div>
+                    <div class="info-value">{$program.duration}</div>
+                </div>
+            </div>
+            {/if}
+            
+            {if $program.tuition}
+            <div class="info-card">
+                <div class="info-card-icon">
+                    <i class="bi bi-cash-stack"></i>
+                </div>
+                <div class="info-card-content">
+                    <div class="info-label">学费</div>
+                    <div class="info-value">{$program.tuition}</div>
+                </div>
+            </div>
+            {/if}
+            
+            {if $program.intake_month}
+            <div class="info-card">
+                <div class="info-card-icon">
+                    <i class="bi bi-calendar-event"></i>
+                </div>
+                <div class="info-card-content">
+                    <div class="info-label">入学月份</div>
+                    <div class="info-value">{$program.intake_month}</div>
+                </div>
+            </div>
+            {/if}
+            
+            {if $program.application_deadline}
+            <div class="info-card">
+                <div class="info-card-icon">
+                    <i class="bi bi-calendar-check"></i>
+                </div>
+                <div class="info-card-content">
+                    <div class="info-label">申请截止</div>
+                    <div class="info-value">{$program.application_deadline}</div>
+                </div>
+            </div>
+            {/if}
+        </div>
+    </div>
+</section>
+
+<!-- 项目详细介绍 -->
+<section class="program-detail-content">
+    <div class="container">
+        <div class="row">
+            <!-- 左侧：详细介绍 -->
+            <div class="col-lg-8">
+                <!-- 项目简介 -->
+                {if $program.introduction}
+                <div class="detail-section">
+                    <h2 class="section-title">
+                        <i class="bi bi-book"></i> 项目简介
+                    </h2>
+                    <div class="section-content">
+                        {$program.introduction|raw}
+                    </div>
+                </div>
+                {/if}
+                
+                <!-- 项目特色 -->
+                {if $program.features}
+                <div class="detail-section">
+                    <h2 class="section-title">
+                        <i class="bi bi-star"></i> 项目特色
+                    </h2>
+                    <div class="section-content">
+                        <ul class="feature-list">
+                            {foreach explode('\n', $program.features) item="feature"}
+                            {if $feature}
+                            <li>
+                                <i class="bi bi-check-circle-fill"></i>
+                                {$feature}
+                            </li>
+                            {/if}
+                            {/foreach}
+                        </ul>
+                    </div>
+                </div>
+                {/if}
+                
+                <!-- 服务内容 -->
+                {if $program.service_content}
+                <div class="detail-section">
+                    <h2 class="section-title">
+                        <i class="bi bi-tools"></i> 服务内容
+                    </h2>
+                    <div class="section-content">
+                        {$program.service_content|nl2br}
+                    </div>
+                </div>
+                {/if}
+                
+                <!-- 申请条件 -->
+                {if $program.academic_requirement || $program.language_requirement || $program.other_requirements}
+                <div class="detail-section">
+                    <h2 class="section-title">
+                        <i class="bi bi-clipboard-check"></i> 申请条件
+                    </h2>
+                    <div class="section-content">
+                        {if $program.academic_requirement}
+                        <h4>学术要求</h4>
+                        <p>{$program.academic_requirement|nl2br}</p>
+                        {/if}
+                        
+                        {if $program.language_requirement}
+                        <h4>语言要求</h4>
+                        <p>{$program.language_requirement|nl2br}</p>
+                        {/if}
+                        
+                        {if $program.other_requirements}
+                        <h4>其他要求</h4>
+                        <p>{$program.other_requirements|nl2br}</p>
+                        {/if}
+                    </div>
+                </div>
+                {/if}
+                
+                <!-- 课程设置 -->
+                {if $program.curriculum}
+                <div class="detail-section">
+                    <h2 class="section-title">
+                        <i class="bi bi-journal-text"></i> 课程设置
+                    </h2>
+                    <div class="section-content">
+                        {$program.curriculum|raw}
+                    </div>
+                </div>
+                {/if}
+                
+                {if $program.courses}
+                <div class="detail-section">
+                    <h2 class="section-title">
+                        <i class="bi bi-list-check"></i> 核心课程
+                    </h2>
+                    <div class="section-content">
+                        <ul class="feature-list">
+                            {foreach explode('\n', $program.courses) item="course"}
+                            {if $course}
+                            <li>
+                                <i class="bi bi-check-circle-fill"></i>
+                                {$course}
+                            </li>
+                            {/if}
+                            {/foreach}
+                        </ul>
+                    </div>
+                </div>
+                {/if}
+                
+                <!-- 就业前景 -->
+                {if $program.career_prospects}
+                <div class="detail-section">
+                    <h2 class="section-title">
+                        <i class="bi bi-briefcase"></i> 就业前景
+                    </h2>
+                    <div class="section-content">
+                        <p>{$program.career_prospects|nl2br}</p>
+                        {if $program.salary_range}
+                        <div class="salary-info">
+                            <i class="bi bi-currency-dollar"></i>
+                            薪资范围：{$program.salary_range}
+                        </div>
+                        {/if}
+                    </div>
+                </div>
+                {/if}
+                
+                <!-- 合作院校 -->
+                {if $program.partner_schools}
+                <div class="detail-section">
+                    <h2 class="section-title">
+                        <i class="bi bi-building"></i> 合作院校
+                    </h2>
+                    <div class="section-content">
+                        <div class="school-tags">
+                            {foreach explode('\n', $program.partner_schools) item="school"}
+                            {if $school}
+                            <span class="school-tag">{$school}</span>
+                            {/if}
+                            {/foreach}
+                        </div>
+                    </div>
+                </div>
+                {/if}
+                
+                <!-- 成功案例 -->
+                {if $program.success_cases}
+                <div class="detail-section">
+                    <h2 class="section-title">
+                        <i class="bi bi-trophy"></i> 成功案例
+                    </h2>
+                    <div class="section-content">
+                        <ul class="case-list">
+                            {foreach explode('\n', $program.success_cases) item="case"}
+                            {if $case}
+                            <li>
+                                <i class="bi bi-check-circle"></i>
+                                {$case}
+                            </li>
+                            {/if}
+                            {/foreach}
+                        </ul>
+                    </div>
+                </div>
+                {/if}
+            </div>
+            
+            <!-- 右侧：侧边栏 -->
+            <div class="col-lg-4">
+                <!-- 费用明细 -->
+                {if $program.service_fee || $program.other_costs}
+                <div class="sidebar-card">
+                    <h3 class="sidebar-title">
+                        <i class="bi bi-cash-stack"></i> 费用明细
+                    </h3>
+                    <table class="info-table">
+                        {if $program.service_fee}
+                        <tr>
+                            <td class="label">服务费</td>
+                            <td>{$program.service_fee}</td>
+                        </tr>
+                        {/if}
+                        {if $program.other_costs}
+                        <tr>
+                            <td class="label">其他费用</td>
+                            <td>{$program.other_costs|nl2br}</td>
+                        </tr>
+                        {/if}
+                    </table>
+                </div>
+                {/if}
+                
+                <!-- 在线咨询 -->
+                <div class="sidebar-card consultation-card">
+                    <h3 class="sidebar-title">
+                        <i class="bi bi-chat-dots"></i> 在线咨询
+                    </h3>
+                    <form id="consultationForm" onsubmit="submitConsultation(event)">
+                        <input type="hidden" name="target_program" value="{$program.content_id}">
+                        <input type="hidden" name="source" value="项目详情">
+                        
+                        <div class="mb-3">
+                            <label class="form-label">姓名 *</label>
+                            <input type="text" class="form-control" name="name" required>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">手机号 *</label>
+                            <input type="tel" class="form-control" name="phone" required>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">邮箱</label>
+                            <input type="email" class="form-control" name="email">
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">留言内容</label>
+                            <textarea class="form-control" name="message" rows="3" placeholder="请描述您的留学需求..."></textarea>
+                        </div>
+                        
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="bi bi-send"></i> 提交咨询
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 相关推荐 -->
+{notempty name="related"}
+<section class="related-programs">
+    <div class="container">
+        <h2 class="section-title text-center mb-4">
+            <i class="bi bi-stars"></i> 相关推荐项目
+        </h2>
+        <div class="program-grid-small">
+            {foreach name="related" item="item"}
+            <div class="program-card-small">
+                {if $item.program_data.icon}
+                <img src="{$item.program_data.icon}" alt="{$item.program_data.name}" class="program-logo-small">
+                {else/}
+                <div class="program-logo-small-placeholder">
+                    <i class="bi bi-book"></i>
+                </div>
+                {/if}
+                <span class="program-category-small">{$item.program_data.category}</span>
+                <h4 class="program-name-small">
+                    <a href="{$item.url}">{$item.program_data.name}</a>
+                </h4>
+                <a href="{$item.url}" class="btn btn-link btn-sm">
+                    了解详情 <i class="bi bi-arrow-right"></i>
+                </a>
+            </div>
+            {/foreach}
+        </div>
+    </div>
+</section>
+{/notempty}
+
+<style>
+/* 样式同院校详情页，复用核心样式 */
+.program-detail-header {
+    padding: 0;
+    margin-bottom: 0;
+}
+
+.program-header-content {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    color: #fff;
+    padding: 2rem 0;
+}
+
+.program-header-left {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+}
+
+.program-logo-large {
+    width: 100px;
+    height: 100px;
+    object-fit: contain;
+    background: #fff;
+    border-radius: 12px;
+    padding: 1rem;
+}
+
+.program-logo-large-placeholder {
+    width: 100px;
+    height: 100px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 3rem;
+}
+
+.program-category-badge {
+    display: inline-block;
+    background: rgba(255,255,255,0.2);
+    color: #fff;
+    padding: 0.3rem 1rem;
+    border-radius: 20px;
+    font-size: 0.9rem;
+    margin-bottom: 0.5rem;
+}
+
+.program-title {
+    font-size: 2rem;
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+}
+
+.program-degree-level {
+    font-size: 1.1rem;
+    opacity: 0.9;
+    margin-bottom: 1rem;
+}
+
+.program-badges-detail {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.program-header-right {
+    display: flex;
+    gap: 1rem;
+}
+
+/* 核心信息卡片 */
+.program-info-cards {
+    margin: -3rem 0 2rem;
+    position: relative;
+    z-index: 10;
+}
+
+.info-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1.5rem;
+}
+
+.info-card {
+    background: #fff;
+    padding: 1.5rem;
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.info-card-icon {
+    width: 50px;
+    height: 50px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 1.5rem;
+}
+
+.info-label {
+    font-size: 0.85rem;
+    color: #999;
+    margin-bottom: 0.3rem;
+}
+
+.info-value {
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #333;
+}
+
+/* 详细内容 */
+.program-detail-content {
+    padding: 3rem 0;
+}
+
+.detail-section {
+    background: #fff;
+    padding: 2rem;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+    margin-bottom: 2rem;
+}
+
+.section-title {
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 1.5rem;
+    padding-bottom: 0.8rem;
+    border-bottom: 2px solid #f0f0f0;
+}
+
+.section-title i {
+    color: #667eea;
+    margin-right: 0.5rem;
+}
+
+.section-content {
+    color: #666;
+    line-height: 1.8;
+}
+
+.section-content h4 {
+    color: #333;
+    font-weight: 600;
+    margin: 1.5rem 0 0.5rem;
+}
+
+.section-content h4:first-child {
+    margin-top: 0;
+}
+
+.feature-list {
+    list-style: none;
+    padding: 0;
+}
+
+.feature-list li {
+    padding: 0.5rem 0;
+    padding-left: 1.5rem;
+    position: relative;
+}
+
+.feature-list li i {
+    position: absolute;
+    left: 0;
+    color: #52c41a;
+}
+
+.case-list {
+    list-style: none;
+    padding: 0;
+}
+
+.case-list li {
+    padding: 0.5rem 0;
+    padding-left: 1.5rem;
+    position: relative;
+    color: #666;
+}
+
+.case-list li i {
+    position: absolute;
+    left: 0;
+    color: #667eea;
+}
+
+.salary-info {
+    background: #f0f7ff;
+    padding: 1rem;
+    border-radius: 6px;
+    color: #1677ff;
+    margin-top: 1rem;
+}
+
+.school-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.school-tag {
+    background: #f5f5f5;
+    color: #666;
+    padding: 0.4rem 1rem;
+    border-radius: 20px;
+    font-size: 0.9rem;
+}
+
+/* 侧边栏 */
+.sidebar-card {
+    background: #fff;
+    padding: 1.5rem;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+    margin-bottom: 2rem;
+    position: sticky;
+    top: 100px;
+}
+
+.sidebar-title {
+    font-size: 1.2rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    padding-bottom: 0.8rem;
+    border-bottom: 2px solid #f0f0f0;
+}
+
+.sidebar-title i {
+    color: #667eea;
+    margin-right: 0.5rem;
+}
+
+.info-table {
+    width: 100%;
+}
+
+.info-table td {
+    padding: 0.8rem 0;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.info-table .label {
+    color: #999;
+    width: 100px;
+    vertical-align: top;
+}
+
+.consultation-card {
+    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+}
+
+/* 相关推荐 */
+.related-programs {
+    padding: 3rem 0;
+    background: #f8f9fa;
+}
+
+.program-grid-small {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 1.5rem;
+}
+
+.program-card-small {
+    background: #fff;
+    padding: 1.5rem;
+    border-radius: 12px;
+    text-align: center;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+}
+
+.program-logo-small,
+.program-logo-small-placeholder {
+    width: 60px;
+    height: 60px;
+    margin: 0 auto 1rem;
+    object-fit: contain;
+    border-radius: 8px;
+}
+
+.program-logo-small {
+    background: #f5f5f5;
+}
+
+.program-logo-small-placeholder {
+    background: #f5f5f5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    color: #999;
+}
+
+.program-category-small {
+    display: inline-block;
+    background: #f0f7ff;
+    color: #1677ff;
+    padding: 0.2rem 0.6rem;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    margin-bottom: 0.5rem;
+}
+
+.program-name-small {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.program-name-small a {
+    color: #333;
+    text-decoration: none;
+}
+
+.program-name-small a:hover {
+    color: #1677ff;
+}
+</style>
+
+<script>
+// 提交咨询（同院校详情页）
+function submitConsultation(event) {
+    event.preventDefault();
+    
+    const form = event.target;
+    const formData = new FormData(form);
+    const data = {};
+    
+    for (let [key, value] of formData.entries()) {
+        data[key] = value;
+    }
+    
+    fetch('/api/consultation', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data)
+    })
+    .then(response => response.json())
+    .then(res => {
+        if (res.code === 0) {
+            alert('提交成功！我们的顾问将尽快与您联系。');
+            form.reset();
+        } else {
+            alert(res.msg || '提交失败，请稍后重试');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('提交失败，请稍后重试');
+    });
+}
+</script>
+{/block}

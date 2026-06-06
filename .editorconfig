@@ -1,0 +1,38 @@
+# EditorConfig: https://editorconfig.org
+# 统一项目编码和格式规范
+
+root = true
+
+# 所有文件默认配置
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# PHP 文件
+[*.php]
+indent_size = 4
+
+# 前端文件
+[*.{html,css,js}]
+indent_size = 4
+
+# JSON/YAML
+[*.{json,yml,yaml}]
+indent_size = 2
+
+# SQL 文件
+[*.sql]
+charset = utf-8
+indent_size = 4
+
+# Markdown
+[*.md]
+trim_trailing_whitespace = false
+
+# Makefile
+[Makefile]
+indent_style = tab

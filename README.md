@@ -13,19 +13,32 @@
 | 认证方案 | JWT (httpOnly Cookie) + CSRF Token |
 | 多语言 | 内置中/英/日/韩四语支持 |
 
-## 架构概览
+## 控制台命令
+
+| 命令 | 说明 |
+|------|------|
+| `php think cms:publish` | 自动发布定时内容（建议 cron 每 5 分钟执行） |
+| `php think cms:check` | CMS 系统诊断（检查表存在性、数据量、一致性） |
+| `php think cms:check --table` | 诊断并显示表结构详情 |
+| `php think migrate:run` | 执行数据库迁移 |
+
+## 目录结构
 
 ```
 eduadmin/
 ├── app/
 │   ├── admin/          # 后台管理应用（RBAC + CMS + 系统管理）
-│   ├── api/            # API 接口应用
 │   ├── home/           # 前台应用
 │   └── common/         # 公共函数库
-├── config/             # 配置文件
-├── database/           # 数据迁移与填充
+├── config/             # 全局配置
+├── database/
+│   ├── init.sql        # 核心 Schema（首次安装导入）
+│   ├── migrations/     # ThinkPHP 数据库迁移
+│   ├── migrate/        # 增量 SQL 迁移脚本
+│   ├── seeds/          # 种子数据
+│   └── archive/        # 已归档的历史迁移脚本
 ├── public/static/      # 静态资源（CSS/JS/上传文件）
-├── route/              # 路由定义
+├── route/              # 全局路由
 └── view/               # 前台视图模板
 ```
 
@@ -66,24 +79,30 @@ eduadmin/
 ### 环境要求
 
 - PHP >= 8.0
-- MySQL >= 5.7
+- MySQL >= 5.7（建议 utf8mb4 字符集）
 - Composer 2.x
 
 ### 安装步骤
 
 ```bash
-# 1. 克隆项目
-cd d:\phpstudy_pro\WWW\tpadmin\eduadmin
+# 1. 克隆项目并进入目录
+cd /path/to/eduadmin
 
 # 2. 安装依赖
 composer install
 
 # 3. 配置环境变量
-# 复制 .example.env 为 .env，修改数据库和 JWT 配置
-# DB_HOST / DB_NAME / DB_USER / DB_PASS / JWT_SECRET
+cp .example.env .env
+# 编辑 .env，填写数据库连接信息和 JWT 密钥
+# JWT 密钥生成: php -r "echo bin2hex(random_bytes(32));"
 
 # 4. 初始化数据库
-# 执行 database/ 目录下的 SQL 文件（init.sql + migrations）
+# 4a. 创建数据库（utf8mb4 字符集）
+#     CREATE DATABASE eduadmin CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+# 4b. 导入核心 Schema
+#     mysql -u root -p eduadmin < database/init.sql
+# 4c. 执行增量迁移（可选，根据版本需要）
+#     php think migrate:run
 
 # 5. 启动开发服务器
 php think run
@@ -98,6 +117,9 @@ php think run
 | 角色 | 用户名 | 密码 |
 |------|--------|------|
 | 超级管理员 | admin | admin123 |
+
+> **安全提醒：** 默认账号仅用于本地开发环境。生产部署后请立即修改默认密码。
+> JWT 密钥不能为空且不能少于 32 位，否则系统将拒绝启动。
 
 ## API 约定
 
@@ -123,10 +145,13 @@ php think run
 ## 安全特性
 
 - **JWT 认证** — Token 存储于 httpOnly Cookie，防止 XSS 窃取
-- **CSRF 防护** — 状态变更请求需携带 CSRF Token
+- **CSRF 防护** — 状态变更请求需携带 CSRF Token（Double Submit Cookie）
 - **RBAC 权限** — 控制器方法级权限校验，`data-permission` 前端按钮控制
 - **操作审计** — 管理员关键操作自动记录日志
 - **密码加密** — bcrypt 哈希存储
+- **路径安全** — 备份/附件删除统一路径穿越防护
+- **SSRF 防护** — 远程图片本地化时阻止内网 IP 访问
+- **动态建表加固** — 表名/字段名正则白名单 + 保留字黑名单
 
 ## 开发规范
 

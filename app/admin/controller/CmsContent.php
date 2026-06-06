@@ -9,6 +9,7 @@ use app\admin\model\CmsTag;
 use app\admin\model\CmsPostTag;
 use app\admin\model\CmsModel;
 use app\admin\service\HtmlGeneratorService;
+use app\admin\service\ContentProcessorService;
 use think\facade\Db;
 
 /**
@@ -19,6 +20,13 @@ use think\facade\Db;
  */
 class CmsContent extends BaseController
 {
+    protected ContentProcessorService $contentProcessor;
+
+    protected function initialize()
+    {
+        parent::initialize();
+        $this->contentProcessor = app(ContentProcessorService::class);
+    }
     /**
      * 内容列表页面
      */
@@ -87,7 +95,7 @@ class CmsContent extends BaseController
 
         // 扩展字段数据
         if ($content->cmsModel && !empty($content->cmsModel->slug)) {
-            $content->extend_fields = $this->getExtendData((int)$content->id, $content->cmsModel->slug);
+            $content->extend_fields = $this->contentProcessor->getExtendData((int)$content->id, $content->cmsModel->slug);
         } else {
             $content->extend_fields = [];
         }
@@ -163,14 +171,12 @@ class CmsContent extends BaseController
 
         // 远程图片本地化
         if ($localizeImages && !empty($data['content'])) {
-            $data['content'] = $this->localizeRemoteImages($data['content']);
+            $data['content'] = $this->contentProcessor->localizeRemoteImages($data['content'], $this->request->domain());
         }
         // 清除非本站链接
         if ($cleanLinks && !empty($data['content'])) {
-            $data['content'] = $this->cleanExternalLinks($data['content']);
+            $data['content'] = $this->contentProcessor->cleanExternalLinks($data['content'], $this->request->domain());
         }
-
-        // 处理发布时间
         if (!empty($data['status']) && (int)$data['status'] === CmsContentModel::STATUS_PUBLISHED) {
             if (empty($data['published_at'])) {
                 $data['published_at'] = date('Y-m-d H:i:s');
@@ -182,11 +188,11 @@ class CmsContent extends BaseController
         // 处理标签关联
         $tagNames = $data['tag_ids'] ?? null;
         if (!empty($tagNames) && is_array($tagNames)) {
-            $this->syncContentTagsByName($content->id, $tagNames);
+            $this->contentProcessor->syncContentTagsByName($content->id, $tagNames);
         }
         // 处理自定义字段数据（写入扩展表）
         if (!empty($data['_field_data']) && !empty($data['model_id'])) {
-            $this->saveExtendData($content->id, $data['model_id'], $data['_field_data']);
+            $this->contentProcessor->saveExtendData($content->id, (int)$data['model_id'], $data['_field_data']);
         }
 
         $this->log('创建CMS内容', "创建内容《{$data['title']}》(ID:{$content->id})");
@@ -248,10 +254,10 @@ class CmsContent extends BaseController
         unset($data['_localize_images'], $data['_clean_links']);
 
         if ($localizeImages && !empty($data['content'])) {
-            $data['content'] = $this->localizeRemoteImages($data['content']);
+            $data['content'] = $this->contentProcessor->localizeRemoteImages($data['content'], $this->request->domain());
         }
         if ($cleanLinks && !empty($data['content'])) {
-            $data['content'] = $this->cleanExternalLinks($data['content']);
+            $data['content'] = $this->contentProcessor->cleanExternalLinks($data['content'], $this->request->domain());
         }
 
         $content->save($data);
@@ -259,13 +265,13 @@ class CmsContent extends BaseController
         // 处理标签关联
         $tagNames = $data['tag_ids'] ?? null;
         if (!empty($tagNames) && is_array($tagNames)) {
-            $this->syncContentTagsByName($content->id, $tagNames);
+            $this->contentProcessor->syncContentTagsByName($content->id, $tagNames);
         }
         // 处理自定义字段数据（更新扩展表）
         if (isset($data['_field_data'])) {
             $modelId = $data['model_id'] ?? $content->model_id;
             if (!empty($modelId)) {
-                $this->saveExtendData($content->id, $modelId, $data['_field_data']);
+                $this->contentProcessor->saveExtendData($content->id, (int)$modelId, $data['_field_data']);
             }
         }
 
@@ -510,118 +516,10 @@ class CmsContent extends BaseController
     }
 
     /**
-     * 同步内容标签关联
-     */
-    protected function syncContentTags(int $contentId, $tagIds): void
-    {
-        // 移除旧关联
-        CmsPostTag::where('post_id', $contentId)->delete();
-
-        if (is_string($tagIds)) {
-            $tagIds = json_decode($tagIds, true);
-        }
-
-        if (empty($tagIds) || !is_array($tagIds)) {
-            return;
-        }
-
-        $tagIds = array_unique(array_filter(array_map('intval', $tagIds)));
-        foreach ($tagIds as $tagId) {
-            CmsPostTag::create(['post_id' => $contentId, 'tag_id' => $tagId]);
-            CmsTag::syncCount($tagId);
-        }
-    }
-
-    /**
-     * 通过标签名称同步内容标签关联（前端传标签名称）
-     */
-    protected function syncContentTagsByName(int $contentId, array $tagNames): void
-    {
-        // 移除旧关联
-        CmsPostTag::where('post_id', $contentId)->delete();
-
-        if (empty($tagNames)) {
-            return;
-        }
-
-        foreach ($tagNames as $name) {
-            $name = trim((string)$name);
-            if (empty($name)) continue;
-
-            try {
-                $tag = CmsTag::findOrCreateByName($name);
-                CmsPostTag::create(['post_id' => $contentId, 'tag_id' => $tag->id]);
-                CmsTag::syncCount($tag->id);
-            } catch (\Throwable $e) {
-                // 标签创建失败不阻断主流程
-            }
-        }
-    }
-
-    /**
-     * 保存自定义字段数据到扩展表
-     */
-    protected function saveExtendData(int $contentId, int $modelId, $fieldData): void
-    {
-        $model = CmsModel::find($modelId);
-        if (!$model || empty($model->slug)) {
-            return;
-        }
-
-        $tableName = 'cms_content_' . $model->slug;
-
-        if (is_string($fieldData)) {
-            $fieldData = json_decode($fieldData, true);
-        }
-
-        if (empty($fieldData) || !is_array($fieldData)) {
-            return;
-        }
-
-        try {
-            // 检查扩展表是否存在
-            $exists = count(Db::query("SHOW TABLES LIKE '{$tableName}'")) > 0;
-            if (!$exists) {
-                // 扩展表不存在则跳过（模型可能未部署物理表）
-                return;
-            }
-
-            $record = Db::name($tableName)->where('content_id', $contentId)->find();
-
-            $saveData = array_merge($fieldData, ['content_id' => $contentId]);
-
-            if ($record) {
-                Db::name($tableName)->where('content_id', $contentId)->update($saveData);
-            } else {
-                Db::name($tableName)->insert($saveData);
-            }
-        } catch (\Throwable $e) {
-            // 扩展表写入失败不阻断主流程
-        }
-    }
-
-    /**
-     * 获取自定义字段数据（从扩展表读取）
-     */
-    protected function getExtendData(int $contentId, string $modelSlug): array
-    {
-        $tableName = 'cms_content_' . $modelSlug;
-        try {
-            $record = Db::name($tableName)->where('content_id', $contentId)->find();
-            if ($record) {
-                unset($record['content_id'], $record['id']);
-                return $record ?: [];
-            }
-        } catch (\Throwable $e) {}
-        return [];
-    }
-
-    /**
-     * 根据标题自动生成 slug（拼音首字母 + 时间戳兜底）
+     * 根据标题自动生成 slug
      */
     protected function generateSlug(string $title): string
     {
-        // 简单处理：取标题前50字符，替换非字母数字为短横线
         $slug = preg_replace('/[^a-zA-Z0-9\x{4e00}-\x{9fa5}_-]/u', '-', $title);
         $slug = preg_replace('/-+/', '-', trim($slug, '-'));
         $slug = mb_substr($slug, 0, 80);
@@ -639,13 +537,11 @@ class CmsContent extends BaseController
     protected function triggerHtmlGeneration($content): void
     {
         try {
-            // 检查是否启用了静态生成
             $urlMode = \app\admin\model\SystemConfig::getConfigValue('url_mode', 'static');
             if ($urlMode !== 'static') {
                 return;
             }
 
-            // 获取更新策略
             $updateHomepage = \app\admin\model\SystemConfig::getConfigValue('update_homepage', '1') === '1';
             $updateChannel = \app\admin\model\SystemConfig::getConfigValue('update_channel', '1') === '1';
             $updateNeighbors = \app\admin\model\SystemConfig::getConfigValue('update_neighbors', '1') === '1';
@@ -659,89 +555,5 @@ class CmsContent extends BaseController
         } catch (\Throwable $e) {
             // HTML 生成失败不影响主流程
         }
-    }
-
-    /**
-     * 远程图片本地化：将正文中的外部图片下载到本地
-     */
-    protected function localizeRemoteImages(string $html): string
-    {
-        $domain = $this->request->domain();
-        $uploadBase = public_path() . 'uploads';
-
-        return preg_replace_callback(
-            '/<img[^>]+src=["\'](https?:\/\/[^"\']+)["\']/i',
-            function ($matches) use ($domain, $uploadBase) {
-                $url = $matches[1];
-                // 跳过本站图片
-                if (str_starts_with($url, $domain) || str_starts_with($url, '/')) {
-                    return $matches[0];
-                }
-                try {
-                    $ext = pathinfo(parse_url($url, PHP_URL_PATH), PATHINFO_EXTENSION);
-                    if (empty($ext) || strlen($ext) > 5) $ext = 'jpg';
-                    $allowed = ['jpg','jpeg','png','gif','webp','bmp','svg'];
-                    if (!in_array(strtolower($ext), $allowed)) $ext = 'jpg';
-
-                    $dateDir = date('Ymd');
-                    $saveDir = $uploadBase . '/' . $dateDir;
-                    if (!is_dir($saveDir)) mkdir($saveDir, 0755, true);
-
-                    $fileName = md5($url) . '.' . $ext;
-                    $savePath = $saveDir . '/' . $fileName;
-                    $localUrl = '/uploads/' . $dateDir . '/' . $fileName;
-
-                    $ch = curl_init($url);
-                    curl_setopt_array($ch, [
-                        CURLOPT_RETURNTRANSFER => true,
-                        CURLOPT_FOLLOWLOCATION => true,
-                        CURLOPT_TIMEOUT        => 10,
-                        CURLOPT_SSL_VERIFYPEER => false,
-                        CURLOPT_USERAGENT      => 'Mozilla/5.0',
-                    ]);
-                    $imgData = curl_exec($ch);
-                    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-                    curl_close($ch);
-
-                    if ($httpCode === 200 && $imgData && strlen($imgData) > 100) {
-                        file_put_contents($savePath, $imgData);
-                        return str_replace($url, $localUrl, $matches[0]);
-                    }
-                } catch (\Throwable $e) {
-                    // 单张图片失败不中断
-                }
-                return $matches[0];
-            },
-            $html
-        ) ?: $html;
-    }
-
-    /**
-     * 清除非本站链接：将正文中的外部链接转为纯文本
-     */
-    protected function cleanExternalLinks(string $html): string
-    {
-        $domain = $this->request->domain();
-        $host = parse_url($domain, PHP_URL_HOST);
-
-        return preg_replace_callback(
-            '/<a[^>]+href=["\'](https?:\/\/[^"\']+)["\'][^>]*>(.*?)<\/a>/is',
-            function ($matches) use ($domain, $host) {
-                $url = $matches[1];
-                // 保留本站链接、相对链接、锚点
-                if (
-                    str_starts_with($url, '/') ||
-                    str_starts_with($url, '#') ||
-                    str_starts_with($url, 'javascript:') ||
-                    str_starts_with($url, $domain) ||
-                    ($host && str_contains(parse_url($url, PHP_URL_HOST) ?: '', $host))
-                ) {
-                    return $matches[0];
-                }
-                // 外链：仅保留链接文字，去除 <a> 标签
-                return $matches[2];
-            },
-            $html
-        ) ?: $html;
     }
 }

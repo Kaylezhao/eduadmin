@@ -1,0 +1,563 @@
+{extend name="base" /}
+
+{block name="head"}
+<meta name="keywords" content="{$channel.seo_keywords|default='留学,本科申请,硕士申请,博士申请,语言培训,留学服务'}">
+<meta name="description" content="{$channel.seo_description|default='提供全面的留学服务项目，包括美国/英国/澳洲本科申请、硕士申请、博士申请、语言培训等'}">
+{/block}
+
+{block name="content"}
+<!-- Hero Banner -->
+<section class="program-hero">
+    <div class="hero-gradient-bg">
+        <div class="container">
+            <div class="hero-content text-center">
+                <h1 class="hero-title">{$channel.name}</h1>
+                <p class="hero-subtitle">{$stats.total}个留学项目，覆盖本科/硕士/博士申请、语言培训等全方位服务</p>
+                <div class="hero-stats">
+                    <div class="stat-item">
+                        <span class="stat-number">{$stats.total}</span>
+                        <span class="stat-label">留学项目</span>
+                    </div>
+                    <div class="stat-divider"></div>
+                    <div class="stat-item">
+                        <span class="stat-number">{$stats.recommend}</span>
+                        <span class="stat-label">推荐项目</span>
+                    </div>
+                    <div class="stat-divider"></div>
+                    <div class="stat-item">
+                        <span class="stat-number">{:count($categories)}</span>
+                        <span class="stat-label">项目分类</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 快速分类入口 -->
+<section class="category-cards">
+    <div class="container">
+        <div class="category-grid">
+            {foreach name="categories" item="count" key="cat"}
+            {if $count > 0}
+            <a href="?category={$cat}" class="category-card {if $category==$cat}active{/if}">
+                <div class="category-icon">
+                    {switch name="cat"}
+                    {case value="本科申请"}<i class="bi bi-mortarboard-fill"></i>{/case}
+                    {case value="硕士申请"}<i class="bi bi-book-fill"></i>{/case}
+                    {case value="博士申请"}<i class="bi bi-award-fill"></i>{/case}
+                    {case value="语言培训"}<i class="bi bi-translate"></i>{/case}
+                    {case value="预科课程"}<i class="bi bi-journal-text"></i>{/case}
+                    {case value="游学项目"}<i class="bi bi-airplane"></i>{/case}
+                    {case value="背景提升"}<i class="bi bi-stars"></i>{/case}
+                    {/switch}
+                </div>
+                <h3 class="category-name">{$cat}</h3>
+                <p class="category-count">{$count}个项目</p>
+            </a>
+            {/if}
+            {/foreach}
+        </div>
+    </div>
+</section>
+
+<!-- 筛选栏 -->
+<section class="filter-section">
+    <div class="container">
+        <div class="filter-bar">
+            <div class="filter-group">
+                <label>关键词搜索</label>
+                <input type="text" class="form-control" id="keywordInput" placeholder="输入项目名称..." value="{$keyword}">
+            </div>
+            
+            <div class="filter-group">
+                <label>学位层次</label>
+                <select class="form-select" id="degreeLevelSelect">
+                    <option value="">全部层次</option>
+                    <option value="高中" {if $degreeLevel=='高中'}selected{/if}>高中</option>
+                    <option value="本科" {if $degreeLevel=='本科'}selected{/if}>本科</option>
+                    <option value="硕士" {if $degreeLevel=='硕士'}selected{/if}>硕士</option>
+                    <option value="博士" {if $degreeLevel=='博士'}selected{/if}>博士</option>
+                    <option value="博士后" {if $degreeLevel=='博士后'}selected{/if}>博士后</option>
+                </select>
+            </div>
+            
+            <div class="filter-group">
+                <label>排序方式</label>
+                <select class="form-select" id="sortSelect">
+                    <option value="default" {if $sort=='default'}selected{/if}>默认排序</option>
+                    <option value="name" {if $sort=='name'}selected{/if}>项目名称</option>
+                    <option value="duration" {if $sort=='duration'}selected{/if}>项目时长</option>
+                </select>
+            </div>
+            
+            <div class="filter-group">
+                <label>快捷筛选</label>
+                <div class="quick-filters">
+                    <button class="filter-chip {if $isRecommend=='1'}active{/if}" data-filter="recommend">
+                        <i class="bi bi-star-fill"></i> 推荐
+                    </button>
+                    <button class="filter-chip {if $isHot=='1'}active{/if}" data-filter="hot">
+                        <i class="bi bi-fire"></i> 热门
+                    </button>
+                </div>
+            </div>
+            
+            <button class="btn btn-primary btn-search" onclick="applyFilters()">
+                <i class="bi bi-search"></i> 搜索
+            </button>
+        </div>
+    </div>
+</section>
+
+<!-- 项目列表 -->
+<section class="program-list-section">
+    <div class="container">
+        {notempty name="list"}
+        <div class="program-grid">
+            {foreach name="list" item="item"}
+            <div class="program-card">
+                <div class="program-card-header">
+                    {if $item.program_data.cover}
+                    <img src="{$item.program_data.cover}" alt="{$item.program_data.name}" class="program-cover">
+                    {else/}
+                    <div class="program-cover-placeholder">
+                        {if $item.program_data.icon}
+                        <img src="{$item.program_data.icon}" alt="icon">
+                        {else/}
+                        <i class="bi bi-book"></i>
+                        {/if}
+                    </div>
+                    {/if}
+                    
+                    <div class="program-badges">
+                        {if $item.program_data.is_recommend==1}
+                        <span class="badge badge-recommend">
+                            <i class="bi bi-star-fill"></i> 推荐
+                        </span>
+                        {/if}
+                        {if $item.program_data.is_hot==1}
+                        <span class="badge badge-hot">
+                            <i class="bi bi-fire"></i> 热门
+                        </span>
+                        {/if}
+                    </div>
+                </div>
+                
+                <div class="program-card-body">
+                    <span class="program-category">{$item.program_data.category}</span>
+                    <h3 class="program-name">
+                        <a href="{$item.url}">{$item.program_data.name}</a>
+                    </h3>
+                    
+                    {if $item.program_data.degree_level}
+                    <p class="program-degree">
+                        <i class="bi bi-award"></i> {$item.program_data.degree_level}
+                    </p>
+                    {/if}
+                    
+                    {if $item.program_data.duration}
+                    <div class="program-info-row">
+                        <i class="bi bi-clock"></i>
+                        <span>项目时长：{$item.program_data.duration}</span>
+                    </div>
+                    {/if}
+                    
+                    {if $item.program_data.tuition}
+                    <div class="program-info-row">
+                        <i class="bi bi-cash-stack"></i>
+                        <span>学费：{$item.program_data.tuition}</span>
+                    </div>
+                    {/if}
+                    
+                    <p class="program-brief">
+                        {$item.program_data.introduction|default='暂无简介'|strip_tags|mb_substr=0,80,'utf-8'}...
+                    </p>
+                </div>
+                
+                <div class="program-card-footer">
+                    <a href="{$item.url}" class="btn btn-primary btn-sm">
+                        了解详情 <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+            {/foreach}
+        </div>
+        
+        <!-- 分页 -->
+        {if condition="$list->total() > $list->listRows()"}
+        <div class="pagination-wrapper">
+            {$list->render()}
+        </div>
+        {/if}
+        {else/}
+        <!-- 空状态 -->
+        <div class="empty-state">
+            <i class="bi bi-search"></i>
+            <h3>暂无项目数据</h3>
+            <p>当前筛选条件下没有找到匹配的项目</p>
+            <button class="btn btn-primary" onclick="resetFilters()">重置筛选</button>
+        </div>
+        {/notempty}
+    </div>
+</section>
+
+<style>
+/* Hero */
+.program-hero {
+    padding: 0;
+    margin-bottom: 2rem;
+}
+
+.hero-gradient-bg {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    padding: 4rem 0;
+    color: #fff;
+}
+
+.hero-title {
+    font-size: 2.5rem;
+    font-weight: 700;
+    margin-bottom: 1rem;
+}
+
+.hero-subtitle {
+    font-size: 1.2rem;
+    opacity: 0.9;
+    margin-bottom: 2rem;
+}
+
+.hero-stats {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 2rem;
+}
+
+.stat-item {
+    text-align: center;
+}
+
+.stat-number {
+    display: block;
+    font-size: 2.5rem;
+    font-weight: 700;
+}
+
+.stat-label {
+    font-size: 0.9rem;
+    opacity: 0.8;
+}
+
+.stat-divider {
+    width: 1px;
+    height: 50px;
+    background: rgba(255,255,255,0.3);
+}
+
+/* 分类卡片 */
+.category-cards {
+    margin: -3rem 0 2rem;
+    position: relative;
+    z-index: 10;
+}
+
+.category-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 1.5rem;
+}
+
+.category-card {
+    background: #fff;
+    padding: 2rem 1.5rem;
+    border-radius: 12px;
+    text-align: center;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    text-decoration: none;
+    color: #333;
+    transition: all 0.3s;
+    border: 2px solid transparent;
+}
+
+.category-card:hover,
+.category-card.active {
+    transform: translateY(-5px);
+    border-color: #667eea;
+    box-shadow: 0 8px 30px rgba(102,126,234,0.3);
+}
+
+.category-icon {
+    font-size: 2.5rem;
+    color: #667eea;
+    margin-bottom: 1rem;
+}
+
+.category-name {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.category-count {
+    font-size: 0.85rem;
+    color: #999;
+}
+
+/* 筛选栏和项目列表样式（同院校库） */
+.filter-section {
+    margin-bottom: 2rem;
+}
+
+.filter-bar {
+    background: #fff;
+    padding: 1.5rem;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    display: flex;
+    gap: 1rem;
+    align-items: flex-end;
+    flex-wrap: wrap;
+}
+
+.filter-group {
+    flex: 1;
+    min-width: 200px;
+}
+
+.filter-group label {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: #666;
+    margin-bottom: 0.5rem;
+}
+
+.quick-filters {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.filter-chip {
+    padding: 0.4rem 0.8rem;
+    border: 1px solid #e0e0e0;
+    border-radius: 20px;
+    background: #fff;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.filter-chip:hover,
+.filter-chip.active {
+    background: #1677ff;
+    color: #fff;
+    border-color: #1677ff;
+}
+
+.btn-search {
+    white-space: nowrap;
+}
+
+.program-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.program-card {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    overflow: hidden;
+    transition: all 0.3s;
+}
+
+.program-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+}
+
+.program-card-header {
+    height: 200px;
+    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.program-cover {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.program-cover-placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 4rem;
+    color: #666;
+}
+
+.program-cover-placeholder img {
+    width: 80px;
+    height: 80px;
+    object-fit: contain;
+}
+
+.program-badges {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    display: flex;
+    gap: 0.5rem;
+}
+
+.badge {
+    padding: 0.3rem 0.6rem;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.badge-recommend {
+    background: #ffd700;
+    color: #333;
+}
+
+.badge-hot {
+    background: #ff4757;
+    color: #fff;
+}
+
+.program-card-body {
+    padding: 1.5rem;
+}
+
+.program-category {
+    display: inline-block;
+    background: #f0f7ff;
+    color: #1677ff;
+    padding: 0.3rem 0.8rem;
+    border-radius: 12px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    margin-bottom: 0.8rem;
+}
+
+.program-name {
+    font-size: 1.2rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.program-name a {
+    color: #333;
+    text-decoration: none;
+}
+
+.program-name a:hover {
+    color: #1677ff;
+}
+
+.program-degree {
+    color: #666;
+    font-size: 0.9rem;
+    margin-bottom: 0.5rem;
+}
+
+.program-info-row {
+    color: #666;
+    font-size: 0.9rem;
+    margin-bottom: 0.5rem;
+}
+
+.program-info-row i {
+    color: #667eea;
+    margin-right: 0.5rem;
+}
+
+.program-brief {
+    color: #999;
+    font-size: 0.85rem;
+    line-height: 1.6;
+    margin: 1rem 0;
+}
+
+.program-card-footer {
+    padding: 1rem 1.5rem;
+    border-top: 1px solid #f0f0f0;
+}
+
+.pagination-wrapper {
+    display: flex;
+    justify-content: center;
+    margin-top: 2rem;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 4rem 0;
+}
+
+.empty-state i {
+    font-size: 4rem;
+    color: #ccc;
+    margin-bottom: 1rem;
+}
+
+.empty-state h3 {
+    color: #666;
+    margin-bottom: 0.5rem;
+}
+
+.empty-state p {
+    color: #999;
+    margin-bottom: 1.5rem;
+}
+</style>
+
+<script>
+// 筛选功能
+function applyFilters() {
+    const keyword = document.getElementById('keywordInput').value;
+    const degreeLevel = document.getElementById('degreeLevelSelect').value;
+    const sort = document.getElementById('sortSelect').value;
+    const recommend = document.querySelector('[data-filter="recommend"].active') ? '1' : '';
+    const hot = document.querySelector('[data-filter="hot"].active') ? '1' : '';
+    
+    const params = new URLSearchParams();
+    if (keyword) params.set('keyword', keyword);
+    if (degreeLevel) params.set('degree_level', degreeLevel);
+    if (sort !== 'default') params.set('sort', sort);
+    if (recommend) params.set('is_recommend', recommend);
+    if (hot) params.set('is_hot', hot);
+    
+    window.location.href = '/programs?' + params.toString();
+}
+
+function resetFilters() {
+    window.location.href = '/programs';
+}
+
+// 快捷筛选按钮
+document.querySelectorAll('.filter-chip').forEach(chip => {
+    chip.addEventListener('click', function() {
+        this.classList.toggle('active');
+        applyFilters();
+    });
+});
+
+// 回车搜索
+document.getElementById('keywordInput').addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') {
+        applyFilters();
+    }
+});
+</script>
+{/block}

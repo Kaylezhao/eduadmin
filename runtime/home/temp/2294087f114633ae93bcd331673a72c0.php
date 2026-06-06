@@ -1,4 +1,4 @@
-<?php /*a:2:{s:67:"D:\phpstudy_pro\WWW\tpadmin\eduadmin\app\home\view\index\index.html";i:1778766876;s:60:"D:\phpstudy_pro\WWW\tpadmin\eduadmin\app\home\view\base.html";i:1778680054;}*/ ?>
+<?php /*a:2:{s:67:"D:\phpstudy_pro\WWW\tpadmin\eduadmin\app\home\view\index\index.html";i:1780775385;s:60:"D:\phpstudy_pro\WWW\tpadmin\eduadmin\app\home\view\base.html";i:1778680054;}*/ ?>
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -289,9 +289,9 @@
             <div class="col-md-6 col-lg-4">
                 <div class="case-card">
                     <div class="case-stars">
-                        <?php $__FOR_START_506814866__=1;$__FOR_END_506814866__=$cs['rating'];for($i=$__FOR_START_506814866__;$i < $__FOR_END_506814866__;$i+=1){ ?>
+                        <?php $__FOR_START_852286647__=1;$__FOR_END_852286647__=$cs['rating'];for($i=$__FOR_START_852286647__;$i < $__FOR_END_852286647__;$i+=1){ ?>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="#f59e0b" stroke="#f59e0b" stroke-width="1"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-                        <?php } $__FOR_START_107647909__=$cs['rating']+1;$__FOR_END_107647909__=5;for($i=$__FOR_START_107647909__;$i < $__FOR_END_107647909__;$i+=1){ ?>
+                        <?php } $__FOR_START_34898791__=$cs['rating']+1;$__FOR_END_34898791__=5;for($i=$__FOR_START_34898791__;$i < $__FOR_END_34898791__;$i+=1){ ?>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d1d5db" stroke-width="1"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
                         <?php } ?>
                     </div>
@@ -329,7 +329,7 @@
         <div class="row g-4">
             <?php if(is_array($recommendArticles) || $recommendArticles instanceof \think\Collection || $recommendArticles instanceof \think\Paginator): if( count($recommendArticles)==0 ) : echo "" ;else: foreach($recommendArticles as $key=>$article): ?>
             <div class="col-md-6 col-lg-4">
-                <a href="{\app\common\service\UrlService::detail($article)}" class="article-card">
+                <a href="<?php echo htmlentities((string) (isset($article['url']) && ($article['url'] !== '')?$article['url']:'')); ?>" class="article-card">
                     <div class="article-thumb">
                         <?php if(!(empty($article['cover_image']) || (($article['cover_image'] instanceof \think\Collection || $article['cover_image'] instanceof \think\Paginator ) && $article['cover_image']->isEmpty()))): ?>
                         <img src="<?php echo htmlentities((string) $article['cover_image']); ?>" alt="<?php echo htmlentities((string) $article['title']); ?>">

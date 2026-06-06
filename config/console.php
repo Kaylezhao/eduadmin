@@ -5,5 +5,7 @@
 return [
     // 指令定义
     'commands' => [
+        \app\admin\command\CmsPublish::class,
+        \app\admin\command\CmsCheck::class,
     ],
 ];

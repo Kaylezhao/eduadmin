@@ -1,4 +1,4 @@
-<?php /*a:2:{s:73:"D:\phpstudy_pro\WWW\tpadmin\eduadmin\app\admin\view\adposition\index.html";i:1778593486;s:70:"D:\phpstudy_pro\WWW\tpadmin\eduadmin\app\admin\view\iframe_layout.html";i:1778599497;}*/ ?>
+<?php /*a:2:{s:73:"D:\phpstudy_pro\WWW\tpadmin\eduadmin\app\admin\view\adposition\index.html";i:1778680052;s:70:"D:\phpstudy_pro\WWW\tpadmin\eduadmin\app\admin\view\iframe_layout.html";i:1778680051;}*/ ?>
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -370,9 +370,66 @@
             gap: 10px;
             align-items: flex-end;
             margin-bottom: 16px;
+            padding: 16px 18px;
+            background: var(--c-bg-card);
+            border: 1px solid var(--c-border);
+            border-radius: var(--r-lg);
+            box-shadow: var(--shadow-xs);
+        }
+        .filter-bar .filter-item {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .filter-bar .filter-label {
+            font-size: 12.5px;
+            font-weight: 500;
+            color: var(--c-text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            white-space: nowrap;
+        }
+        .filter-bar .filter-label i {
+            font-size: 13px;
+            color: var(--c-text-tertiary);
         }
         .filter-bar .form-control,
         .filter-bar .form-select { max-width: 200px; }
+        .filter-bar .filter-actions {
+            display: flex;
+            gap: 8px;
+            align-items: flex-end;
+            margin-left: auto;
+            padding-top: 2px;
+        }
+        .filter-bar .filter-toggle {
+            background: none;
+            border: 1px solid var(--c-border);
+            border-radius: var(--r-sm);
+            padding: 4px 10px;
+            font-size: 12px;
+            color: var(--c-text-secondary);
+            cursor: pointer;
+            transition: all var(--transition);
+            font-family: var(--font);
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .filter-bar .filter-toggle:hover {
+            border-color: var(--c-primary);
+            color: var(--c-primary);
+            background: var(--c-primary-bg);
+        }
+        .filter-bar .filter-extra { display: flex; }
+        @media (max-width: 767px) {
+            .filter-bar { flex-direction: column; align-items: stretch; }
+            .filter-bar .filter-actions { margin-left: 0; }
+            .filter-bar .form-control,
+            .filter-bar .form-select { max-width: none !important; }
+            .filter-bar .filter-extra { display: none; }
+        }
 
         /* =============================================
            Pagination
@@ -1605,6 +1662,26 @@ function loadData() {
     });
 }
 
+// 切换广告位状态
+function toggleAdpStatus(id, status) {
+    adminFetch('/admin/ad-position/' + id, {
+        method: 'PUT',
+        body: JSON.stringify({ status: status })
+    })
+    .then(function(result) {
+        if (result.code === 200) {
+            showToast((status ? '启用' : '停用') + '成功', 'success');
+        } else {
+            showToast(result.msg || '操作失败', 'danger');
+            loadData();
+        }
+    })
+    .catch(function() {
+        showToast('网络错误', 'danger');
+        loadData();
+    });
+}
+
 // 渲染表格
 function renderTable(list) {
     const tbody = document.getElementById('tableBody');
@@ -1616,9 +1693,10 @@ function renderTable(list) {
     let html = '';
     list.forEach(item => {
         var isActive = item.status === 1;
-        var statusBadge = isActive
-            ? '<span class="status-dot on">启用</span>'
-            : '<span class="status-dot off">禁用</span>';
+        var statusToggle = '<div class="form-check form-switch" style="padding:0;min-height:auto;margin:0;display:inline-block;">' +
+            '<input class="form-check-input" type="checkbox" role="switch" style="margin:0;cursor:pointer;" ' + (isActive ? 'checked' : '') + 
+            ' onchange="toggleAdpStatus(' + item.id + ', this.checked ? 1 : 0)">' +
+            '</div>';
         var descHtml = item.description
             ? '<span style="font-size:13px;">' + item.description + '</span>'
             : '<span class="text-muted">—</span>';
@@ -1631,7 +1709,7 @@ function renderTable(list) {
                 <td><code class="tree-node-code">${item.code}</code></td>
                 <td style="font-size:13px;">${item.width} × ${item.height}</td>
                 <td>${descHtml}</td>
-                <td>${statusBadge}</td>
+                <td style="text-align:center;">${statusToggle}</td>
                 <td>
                     <div class="tree-actions">
                         <button class="btn btn-sm btn-outline-primary" onclick="editItem(${item.id})"><i class="bi bi-pencil"></i> 编辑</button>

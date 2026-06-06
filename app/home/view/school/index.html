@@ -1,0 +1,491 @@
+{extend name="base" /}
+
+{block name="head"}
+<meta name="keywords" content="{$channel.seo_keywords|default='留学,院校,大学,海外留学'}">
+<meta name="description" content="{$channel.seo_description|default='浏览我们的合作院校库，包含QS排名前100的海外大学'}">
+{/block}
+
+{block name="content"}
+<!-- Hero Banner -->
+<section class="school-hero">
+    <div class="hero-gradient-bg">
+        <div class="container">
+            <div class="hero-content text-center">
+                <h1 class="hero-title">{$channel.name}院校库</h1>
+                <p class="hero-subtitle">浏览{$stats.total}所合作院校，找到最适合您的留学选择</p>
+                <div class="hero-stats">
+                    <div class="stat-item">
+                        <span class="stat-number">{$stats.total}</span>
+                        <span class="stat-label">合作院校</span>
+                    </div>
+                    <div class="stat-divider"></div>
+                    <div class="stat-item">
+                        <span class="stat-number">{$stats.recommend}</span>
+                        <span class="stat-label">推荐院校</span>
+                    </div>
+                    <div class="stat-divider"></div>
+                    <div class="stat-item">
+                        <span class="stat-number">{$stats.countries}</span>
+                        <span class="stat-label">留学国家</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 筛选栏 -->
+<section class="filter-section">
+    <div class="container">
+        <div class="filter-bar">
+            <div class="filter-group">
+                <label>关键词搜索</label>
+                <input type="text" class="form-control" id="keywordInput" placeholder="输入院校名称、城市..." value="{$keyword}">
+            </div>
+            
+            <div class="filter-group">
+                <label>国家筛选</label>
+                <select class="form-select" id="countrySelect">
+                    <option value="">全部国家</option>
+                    {foreach name="countries" item="country"}
+                    <option value="{$country.id}" {if $countryId==$country.id}selected{/if}>{$country.name}</option>
+                    {/foreach}
+                </select>
+            </div>
+            
+            <div class="filter-group">
+                <label>排序方式</label>
+                <select class="form-select" id="sortSelect">
+                    <option value="default" {if $sort=='default'}selected{/if}>默认排序</option>
+                    <option value="ranking" {if $sort=='ranking'}selected{/if}>QS排名</option>
+                    <option value="name" {if $sort=='name'}selected{/if}>院校名称</option>
+                    <option value="established" {if $sort=='established'}selected{/if}>建校年份</option>
+                </select>
+            </div>
+            
+            <div class="filter-group">
+                <label>快捷筛选</label>
+                <div class="quick-filters">
+                    <button class="filter-chip {if $isRecommend=='1'}active{/if}" data-filter="recommend">
+                        <i class="bi bi-star-fill"></i> 推荐院校
+                    </button>
+                    <button class="filter-chip {if $isHot=='1'}active{/if}" data-filter="hot">
+                        <i class="bi bi-fire"></i> 热门院校
+                    </button>
+                </div>
+            </div>
+            
+            <button class="btn btn-primary btn-search" onclick="applyFilters()">
+                <i class="bi bi-search"></i> 搜索
+            </button>
+        </div>
+    </div>
+</section>
+
+<!-- 院校列表 -->
+<section class="school-list-section">
+    <div class="container">
+        {notempty name="list"}
+        <div class="school-grid">
+            {foreach name="list" item="item"}
+            <div class="school-card">
+                <div class="school-card-header">
+                    {if $item.school_data.logo}
+                    <img src="{$item.school_data.logo}" alt="{$item.school_data.name}" class="school-logo">
+                    {else/}
+                    <div class="school-logo-placeholder">
+                        <i class="bi bi-building"></i>
+                    </div>
+                    {/if}
+                    <div class="school-badges">
+                        {if $item.school_data.is_recommend==1}
+                        <span class="badge badge-recommend">
+                            <i class="bi bi-star-fill"></i> 推荐
+                        </span>
+                        {/if}
+                        {if $item.school_data.is_hot==1}
+                        <span class="badge badge-hot">
+                            <i class="bi bi-fire"></i> 热门
+                        </span>
+                        {/if}
+                    </div>
+                </div>
+                
+                <div class="school-card-body">
+                    <h3 class="school-name">
+                        <a href="{$item.url}">{$item.school_data.name}</a>
+                    </h3>
+                    <p class="school-location">
+                        <i class="bi bi-geo-alt"></i> 
+                        {if isset($item.school_data.country)}{$item.school_data.country.name}{/if}
+                        {if $item.school_data.city} · {$item.school_data.city}{/if}
+                    </p>
+                    
+                    {if $item.school_data.qs_ranking}
+                    <div class="school-ranking">
+                        <span class="ranking-label">QS排名：</span>
+                        <span class="ranking-value">#{$item.school_data.qs_ranking}</span>
+                    </div>
+                    {/if}
+                    
+                    {if $item.school_data.tuition_range}
+                    <div class="school-tuition">
+                        <i class="bi bi-currency-dollar"></i>
+                        <span>{$item.school_data.tuition_range}</span>
+                    </div>
+                    {/if}
+                    
+                    <p class="school-brief">
+                        {$item.school_data.introduction|default='暂无简介'|mb_substr=0,100,'utf-8'}...
+                    </p>
+                </div>
+                
+                <div class="school-card-footer">
+                    <a href="{$item.url}" class="btn btn-outline-primary btn-sm">
+                        查看详情 <i class="bi bi-arrow-right"></i>
+                    </a>
+                    <button class="btn btn-outline-secondary btn-sm compare-btn" data-id="{$item.school_data.content_id}">
+                        <i class="bi bi-arrows-angle-expand"></i> 对比
+                    </button>
+                </div>
+            </div>
+            {/foreach}
+        </div>
+        
+        <!-- 分页 -->
+        {if condition="$list->total() > $list->listRows()"}
+        <div class="pagination-wrapper">
+            {$list->render()}
+        </div>
+        {/if}
+        {else/}
+        <!-- 空状态 -->
+        <div class="empty-state">
+            <i class="bi bi-search"></i>
+            <h3>暂无院校数据</h3>
+            <p>当前筛选条件下没有找到匹配的院校</p>
+            <button class="btn btn-primary" onclick="resetFilters()">重置筛选</button>
+        </div>
+        {/notempty}
+    </div>
+</section>
+
+<style>
+.school-hero {
+    padding: 0;
+    margin-bottom: 2rem;
+}
+
+.hero-gradient-bg {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    padding: 4rem 0;
+    color: #fff;
+}
+
+.hero-title {
+    font-size: 2.5rem;
+    font-weight: 700;
+    margin-bottom: 1rem;
+}
+
+.hero-subtitle {
+    font-size: 1.2rem;
+    opacity: 0.9;
+    margin-bottom: 2rem;
+}
+
+.hero-stats {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 2rem;
+}
+
+.stat-item {
+    text-align: center;
+}
+
+.stat-number {
+    display: block;
+    font-size: 2.5rem;
+    font-weight: 700;
+}
+
+.stat-label {
+    font-size: 0.9rem;
+    opacity: 0.8;
+}
+
+.stat-divider {
+    width: 1px;
+    height: 50px;
+    background: rgba(255,255,255,0.3);
+}
+
+.filter-section {
+    margin-bottom: 2rem;
+}
+
+.filter-bar {
+    background: #fff;
+    padding: 1.5rem;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    display: flex;
+    gap: 1rem;
+    align-items: flex-end;
+    flex-wrap: wrap;
+}
+
+.filter-group {
+    flex: 1;
+    min-width: 200px;
+}
+
+.filter-group label {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: #666;
+    margin-bottom: 0.5rem;
+}
+
+.quick-filters {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.filter-chip {
+    padding: 0.4rem 0.8rem;
+    border: 1px solid #e0e0e0;
+    border-radius: 20px;
+    background: #fff;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.filter-chip:hover,
+.filter-chip.active {
+    background: #1677ff;
+    color: #fff;
+    border-color: #1677ff;
+}
+
+.btn-search {
+    white-space: nowrap;
+}
+
+.school-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.school-card {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    overflow: hidden;
+    transition: all 0.3s;
+}
+
+.school-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+}
+
+.school-card-header {
+    padding: 1.5rem;
+    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.school-logo {
+    width: 60px;
+    height: 60px;
+    object-fit: contain;
+    background: #fff;
+    border-radius: 8px;
+    padding: 0.5rem;
+}
+
+.school-logo-placeholder {
+    width: 60px;
+    height: 60px;
+    background: #fff;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    color: #666;
+}
+
+.school-badges {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    display: flex;
+    gap: 0.5rem;
+}
+
+.badge {
+    padding: 0.3rem 0.6rem;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.badge-recommend {
+    background: #ffd700;
+    color: #333;
+}
+
+.badge-hot {
+    background: #ff4757;
+    color: #fff;
+}
+
+.school-card-body {
+    padding: 1.5rem;
+}
+
+.school-name {
+    font-size: 1.2rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.school-name a {
+    color: #333;
+    text-decoration: none;
+}
+
+.school-name a:hover {
+    color: #1677ff;
+}
+
+.school-location {
+    color: #666;
+    font-size: 0.9rem;
+    margin-bottom: 0.5rem;
+}
+
+.school-ranking {
+    background: #f0f7ff;
+    padding: 0.5rem 0.8rem;
+    border-radius: 6px;
+    margin-bottom: 0.5rem;
+    font-size: 0.9rem;
+}
+
+.ranking-label {
+    color: #666;
+}
+
+.ranking-value {
+    color: #1677ff;
+    font-weight: 600;
+}
+
+.school-tuition {
+    color: #666;
+    font-size: 0.9rem;
+    margin-bottom: 0.5rem;
+}
+
+.school-brief {
+    color: #999;
+    font-size: 0.85rem;
+    line-height: 1.6;
+    margin: 1rem 0;
+}
+
+.school-card-footer {
+    padding: 1rem 1.5rem;
+    border-top: 1px solid #f0f0f0;
+    display: flex;
+    gap: 0.5rem;
+}
+
+.pagination-wrapper {
+    display: flex;
+    justify-content: center;
+    margin-top: 2rem;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 4rem 0;
+}
+
+.empty-state i {
+    font-size: 4rem;
+    color: #ccc;
+    margin-bottom: 1rem;
+}
+
+.empty-state h3 {
+    color: #666;
+    margin-bottom: 0.5rem;
+}
+
+.empty-state p {
+    color: #999;
+    margin-bottom: 1.5rem;
+}
+</style>
+
+<script>
+// 筛选功能
+function applyFilters() {
+    const keyword = document.getElementById('keywordInput').value;
+    const countryId = document.getElementById('countrySelect').value;
+    const sort = document.getElementById('sortSelect').value;
+    const recommend = document.querySelector('[data-filter="recommend"].active') ? '1' : '';
+    const hot = document.querySelector('[data-filter="hot"].active') ? '1' : '';
+    
+    const params = new URLSearchParams();
+    if (keyword) params.set('keyword', keyword);
+    if (countryId) params.set('country_id', countryId);
+    if (sort !== 'default') params.set('sort', sort);
+    if (recommend) params.set('is_recommend', recommend);
+    if (hot) params.set('is_hot', hot);
+    
+    window.location.href = '/schools?' + params.toString();
+}
+
+function resetFilters() {
+    window.location.href = '/schools';
+}
+
+// 快捷筛选按钮
+document.querySelectorAll('.filter-chip').forEach(chip => {
+    chip.addEventListener('click', function() {
+        this.classList.toggle('active');
+        applyFilters();
+    });
+});
+
+// 回车搜索
+document.getElementById('keywordInput').addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') {
+        applyFilters();
+    }
+});
+
+// 院校对比功能（占位）
+document.querySelectorAll('.compare-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        const schoolId = this.dataset.id;
+        // TODO: 实现院校对比功能
+        alert('院校对比功能开发中...');
+    });
+});
+</script>
+{/block}

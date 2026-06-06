@@ -1,0 +1,459 @@
+{extend name="iframe_layout" /}
+
+{block name="title"}客户线索管理{/block}
+
+{block name="content"}
+<!-- 筛选栏 -->
+<div class="filter-bar">
+    <div class="filter-item">
+        <span class="filter-label">状态</span>
+        <select class="form-select form-select-sm" id="searchStatus" style="width:110px;">
+            <option value="">全部状态</option>
+            <option value="0">待跟进</option>
+            <option value="1">已联系</option>
+            <option value="2">已签约</option>
+            <option value="3">已流失</option>
+        </select>
+    </div>
+    <div class="filter-item">
+        <span class="filter-label">顾问</span>
+        <select class="form-select form-select-sm" id="searchAssign" style="width:120px;">
+            <option value="">全部顾问</option>
+        </select>
+    </div>
+    <div class="filter-item">
+        <span class="filter-label">关键词</span>
+        <input type="text" class="form-control form-control-sm" placeholder="姓名/手机/邮箱..." id="searchKeyword" style="min-width:160px;">
+    </div>
+    <div class="filter-item">
+        <span class="filter-label">时间</span>
+        <input type="date" class="form-control form-control-sm" id="searchStartTime" style="width:140px;">
+        <span style="margin:0 4px;color:#94a3b8;">~</span>
+        <input type="date" class="form-control form-control-sm" id="searchEndTime" style="width:140px;">
+    </div>
+    <div class="filter-actions">
+        <button class="btn btn-primary btn-sm" onclick="loadData()"><i class="bi bi-search"></i> 查询</button>
+        <button class="btn btn-default btn-sm" onclick="resetSearch()"><i class="bi bi-arrow-clockwise"></i> 重置</button>
+        <button class="btn btn-outline-success btn-sm" onclick="exportData()"><i class="bi bi-download"></i> 导出</button>
+    </div>
+</div>
+
+<!-- 线索列表 -->
+<div class="ant-card">
+    <div class="ant-card-body" style="padding:0;">
+        <div class="cl-toolbar">
+            <div class="cl-toolbar-left">
+                <span style="font-size:13px;color:var(--color-text-secondary);">
+                    线索总数 <strong id="totalCount" style="color:var(--color-primary);">0</strong>
+                    &nbsp;|&nbsp; 待跟进 <strong id="pendingCount" style="color:var(--color-warning);">0</strong>
+                    &nbsp;|&nbsp; 已联系 <strong id="contactedCount" style="color:var(--color-info);">0</strong>
+                    &nbsp;|&nbsp; 已签约 <strong id="signedCount" style="color:var(--color-success);">0</strong>
+                    &nbsp;|&nbsp; 今日新增 <strong id="todayCount" style="color:var(--color-primary);">0</strong>
+                </span>
+            </div>
+            <div class="cl-toolbar-right">
+                <button class="btn btn-sm btn-outline-danger" onclick="batchDelete()"><i class="bi bi-trash"></i> 批量删除</button>
+            </div>
+        </div>
+        <div style="overflow-x:auto;">
+        <table class="table table-hover cl-table" style="margin:0;min-width:1000px;">
+            <thead>
+                <tr>
+                    <th style="width:40px;"><input type="checkbox" id="checkAll" onchange="toggleCheckAll(this)"></th>
+                    <th style="width:50px;">ID</th>
+                    <th style="width:90px;">姓名</th>
+                    <th style="width:120px;">手机号</th>
+                    <th style="width:80px;">学历</th>
+                    <th style="width:100px;">目标国家</th>
+                    <th style="width:100px;">来源</th>
+                    <th style="width:80px;">状态</th>
+                    <th style="width:80px;">顾问</th>
+                    <th style="width:140px;">提交时间</th>
+                    <th style="width:240px;">操作</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                <tr><td colspan="11" style="text-align:center;padding:40px;" class="text-muted">加载中...</td></tr>
+            </tbody>
+        </table>
+        </div>
+        <div class="cl-pagination" id="pagination"></div>
+    </div>
+</div>
+
+<!-- 详情弹窗 -->
+<div class="modal fade" id="detailModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">线索详情</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="detailBody">
+                <div class="text-center py-4 text-muted">加载中...</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 分配弹窗 -->
+<div class="modal fade" id="assignModal" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">分配顾问</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="assignLeadId">
+                <div class="mb-3">
+                    <label class="form-label">选择顾问 <span class="text-danger">*</span></label>
+                    <select class="form-select" id="assignAdminId"></select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="submitAssign()">确认分配</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 跟进弹窗 -->
+<div class="modal fade" id="followUpModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">添加跟进记录</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="followUpLeadId">
+                <div class="mb-3">
+                    <label class="form-label">跟进内容 <span class="text-danger">*</span></label>
+                    <textarea class="form-control" id="followUpContent" rows="4" placeholder="请输入跟进记录..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="submitFollowUp()">提交</button>
+            </div>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+var currentPage = 1;
+var pageSize = 15;
+var assignees = [];
+
+function loadData() {
+    var keyword = document.getElementById('searchKeyword').value;
+    var status = document.getElementById('searchStatus').value;
+    var assignTo = document.getElementById('searchAssign').value;
+    var startTime = document.getElementById('searchStartTime').value;
+    var endTime = document.getElementById('searchEndTime').value;
+    var url = '/admin/lead/list?page=' + currentPage + '&limit=' + pageSize;
+    if (status !== '') url += '&status=' + status;
+    if (assignTo) url += '&assign_to=' + assignTo;
+    if (keyword) url += '&keyword=' + encodeURIComponent(keyword);
+    if (startTime) url += '&start_time=' + startTime;
+    if (endTime) url += '&end_time=' + endTime;
+
+    adminFetch(url).then(function(r) { return r; }).then(function(result) {
+        if (result.code === 200) {
+            renderTable(result.data.list || []);
+            renderPagination(result.data.total || 0);
+            updateStats(result.data.stats || {});
+        } else { showToast(result.msg || '加载失败', 'danger'); }
+    }).catch(function(e) { showToast('网络错误', 'danger'); });
+}
+
+function loadAssignees() {
+    adminFetch('/admin/lead/get-assignees').then(function(r) { return r; }).then(function(result) {
+        if (result.code === 200) {
+            assignees = result.data || [];
+            var sel = document.getElementById('searchAssign');
+            var html = '<option value="">全部顾问</option>';
+            for (var i = 0; i < assignees.length; i++) {
+                html += '<option value="' + assignees[i].id + '">' + (assignees[i].nickname || assignees[i].username) + '</option>';
+            }
+            sel.innerHTML = html;
+            // 分配弹窗
+            var sel2 = document.getElementById('assignAdminId');
+            var html2 = '<option value="">请选择顾问</option>';
+            for (var i = 0; i < assignees.length; i++) {
+                html2 += '<option value="' + assignees[i].id + '">' + (assignees[i].nickname || assignees[i].username) + '</option>';
+            }
+            sel2.innerHTML = html2;
+        }
+    });
+}
+
+var statusMap = {0: '待跟进', 1: '已联系', 2: '已签约', 3: '已流失'};
+var statusColor = {0: 'warning', 1: 'info', 2: 'success', 3: 'danger'};
+
+function renderTable(list) {
+    var tbody = document.getElementById('tableBody');
+    if (!list.length) { tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;padding:40px;" class="text-muted">暂无数据</td></tr>'; return; }
+    var html = '';
+    for (var i = 0; i < list.length; i++) {
+        var item = list[i];
+        var sBadge = '<span class="badge bg-' + (statusColor[item.status]||'secondary') + '">' + (statusMap[item.status]||'未知') + '</span>';
+        var ct = item.create_time || '-';
+        if (ct.length > 16) ct = ct.substring(0, 16);
+        var assignee = item.assign_to || '-';
+        for (var j = 0; j < assignees.length; j++) {
+            if (assignees[j].id == item.assign_to) { assignee = assignees[j].nickname || assignees[j].username; break; }
+        }
+
+        var actions = '<button class="btn btn-sm btn-outline-primary" onclick="viewDetail(' + item.id + ')">详情</button> ';
+        // 状态下拉
+        actions += '<div class="btn-group btn-group-sm" style="vertical-align:top;">';
+        actions += '<button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">状态</button>';
+        actions += '<ul class="dropdown-menu">';
+        for (var k in statusMap) {
+            if (parseInt(k) !== item.status) {
+                actions += '<li><a class="dropdown-item" href="javascript:void(0)" onclick="changeStatus(' + item.id + ',' + k + ')">' + statusMap[k] + '</a></li>';
+            }
+        }
+        actions += '</ul></div> ';
+        actions += '<button class="btn btn-sm btn-outline-info" onclick="openAssign(' + item.id + ',' + (item.assign_to||0) + ')">分配</button> ';
+        actions += '<button class="btn btn-sm btn-outline-success" onclick="openFollowUp(' + item.id + ')">跟进</button> ';
+        actions += '<button class="btn btn-sm btn-outline-danger" onclick="deleteLead(' + item.id + ')">删除</button>';
+
+        html += '<tr>'
+            + '<td><input type="checkbox" class="row-check" value="' + item.id + '"></td>'
+            + '<td>' + item.id + '</td>'
+            + '<td><strong>' + (item.name || '-') + '</strong></td>'
+            + '<td>' + (item.phone || '-') + '</td>'
+            + '<td>' + (item.education_level || '-') + '</td>'
+            + '<td>' + (item.target_country ? 'ID:' + item.target_country : '-') + '</td>'
+            + '<td><span class="text-muted" style="font-size:12px;">' + (item.source || '-') + '</span></td>'
+            + '<td>' + sBadge + '</td>'
+            + '<td style="font-size:12px;">' + assignee + '</td>'
+            + '<td style="font-size:12px;">' + ct + '</td>'
+            + '<td>' + actions + '</td></tr>';
+    }
+    tbody.innerHTML = html;
+}
+
+function renderPagination(total) {
+    var totalPages = Math.ceil(total / pageSize);
+    var container = document.getElementById('pagination');
+    var html = '<span class="cl-pagination-total">共 <strong>' + total + '</strong> 条</span>';
+    html += '<div class="cl-pagination-right">';
+    html += '<nav><ul class="pagination pagination-sm" style="margin:0;">';
+    html += '<li class="page-item ' + (currentPage <= 1 ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + (currentPage - 1) + ')"><i class="bi bi-chevron-left"></i></a></li>';
+    for (var i = 1; i <= totalPages; i++) {
+        if (i === 1 || i === totalPages || (i >= currentPage - 2 && i <= currentPage + 2)) {
+            html += '<li class="page-item ' + (i === currentPage ? 'active' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + i + ')">' + i + '</a></li>';
+        } else if (i === currentPage - 3 || i === currentPage + 3) {
+            html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+        }
+    }
+    html += '<li class="page-item ' + (currentPage >= totalPages ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + (currentPage + 1) + ')"><i class="bi bi-chevron-right"></i></a></li>';
+    html += '</ul></nav>';
+    html += '<select class="cl-page-size" onchange="changePageSize(this.value)">';
+    html += '<option value="15"' + (pageSize === 15 ? ' selected' : '') + '>15 / 页</option>';
+    html += '<option value="30"' + (pageSize === 30 ? ' selected' : '') + '>30 / 页</option>';
+    html += '<option value="50"' + (pageSize === 50 ? ' selected' : '') + '>50 / 页</option>';
+    html += '</select>';
+    html += '</div>';
+    container.innerHTML = html;
+}
+
+function updateStats(stats) {
+    document.getElementById('totalCount').textContent = stats.total || 0;
+    document.getElementById('pendingCount').textContent = stats.pending || 0;
+    document.getElementById('contactedCount').textContent = stats.contacted || 0;
+    document.getElementById('signedCount').textContent = stats.signed || 0;
+    document.getElementById('todayCount').textContent = stats.today || 0;
+}
+
+function goPage(p) { currentPage = p; loadData(); }
+function changePageSize(size) { pageSize = parseInt(size); currentPage = 1; loadData(); }
+function resetSearch() {
+    document.getElementById('searchKeyword').value = '';
+    document.getElementById('searchStatus').value = '';
+    document.getElementById('searchAssign').value = '';
+    document.getElementById('searchStartTime').value = '';
+    document.getElementById('searchEndTime').value = '';
+    currentPage = 1; loadData();
+}
+function toggleCheckAll(el) {
+    document.querySelectorAll('.row-check').forEach(function(cb) { cb.checked = el.checked; });
+}
+
+// 查看详情
+function viewDetail(id) {
+    adminFetch('/admin/lead/' + id).then(function(r) { return r; }).then(function(result) {
+        if (result.code === 200) {
+            var d = result.data;
+            var html = '<div class="row g-3">';
+            html += '<div class="col-md-6"><div class="p-3 rounded" style="background:var(--c-bg-muted,#f8fafc);">';
+            html += '<h6 class="mb-3" style="border-bottom:1px solid var(--border,#e2e8f0);padding-bottom:8px;">基本信息</h6>';
+            html += '<div class="mb-2"><strong>姓名：</strong>' + (d.name||'-') + '</div>';
+            html += '<div class="mb-2"><strong>手机：</strong>' + (d.phone||'-') + '</div>';
+            html += '<div class="mb-2"><strong>邮箱：</strong>' + (d.email||'-') + '</div>';
+            html += '<div class="mb-2"><strong>微信：</strong>' + (d.wechat||'-') + '</div>';
+            html += '<div class="mb-2"><strong>当前学历：</strong>' + (d.education_level||'-') + '</div>';
+            html += '<div class="mb-2"><strong>预算范围：</strong>' + (d.budget||'-') + '</div>';
+            html += '<div class="mb-2"><strong>入学时间：</strong>' + (d.intake_time||'-') + '</div>';
+            html += '</div></div>';
+            html += '<div class="col-md-6"><div class="p-3 rounded" style="background:var(--c-bg-muted,#f8fafc);">';
+            html += '<h6 class="mb-3" style="border-bottom:1px solid var(--border,#e2e8f0);padding-bottom:8px;">目标信息</h6>';
+            html += '<div class="mb-2"><strong>目标国家：</strong>' + (d.country_name||'-') + '</div>';
+            html += '<div class="mb-2"><strong>目标院校：</strong>' + (d.school_name||'-') + '</div>';
+            html += '<div class="mb-2"><strong>状态：</strong><span class="badge bg-' + (statusColor[d.status]||'secondary') + '">' + (statusMap[d.status]||'未知') + '</span></div>';
+            html += '<div class="mb-2"><strong>负责顾问：</strong>' + (d.assignee_name||'未分配') + '</div>';
+            html += '<div class="mb-2"><strong>来源：</strong>' + (d.source||'-') + '</div>';
+            html += '<div class="mb-2"><strong>提交时间：</strong>' + (d.create_time||'-') + '</div>';
+            html += '</div></div>';
+            html += '</div>';
+            // 留言
+            if (d.message) {
+                html += '<div class="mt-3 p-3 rounded" style="background:var(--c-bg-muted,#f8fafc);">';
+                html += '<h6 class="mb-2">留言内容</h6><p class="mb-0">' + (d.message||'').replace(/</g,'&lt;') + '</p></div>';
+            }
+            // 跟进记录
+            var notes = d.follow_up_notes;
+            if (notes && notes.length > 0) {
+                html += '<div class="mt-3 p-3 rounded" style="background:var(--c-bg-muted,#f8fafc);">';
+                html += '<h6 class="mb-2">跟进记录 (' + notes.length + ')</h6>';
+                for (var i = notes.length - 1; i >= 0; i--) {
+                    html += '<div class="border-start border-3 border-primary ps-3 mb-2" style="font-size:13px;">';
+                    html += '<div class="text-muted" style="font-size:11px;">' + (notes[i].created_at||'') + '</div>';
+                    html += '<div>' + (notes[i].content||'').replace(/</g,'&lt;') + '</div></div>';
+                }
+                html += '</div>';
+            }
+            document.getElementById('detailBody').innerHTML = html;
+            var m = bootstrap.Modal.getInstance(document.getElementById('detailModal')) || new bootstrap.Modal(document.getElementById('detailModal'));
+            m.show();
+        } else { showToast(result.msg || '加载失败', 'danger'); }
+    });
+}
+
+// 修改状态
+function changeStatus(id, status) {
+    adminFetch('/admin/lead/' + id + '/status', {
+        method: 'PUT',
+        body: JSON.stringify({ status: status })
+    }).then(function(r) { return r; }).then(function(result) {
+        if (result.code === 200) { showToast('状态更新成功', 'success'); loadData(); }
+        else { showToast(result.msg || '操作失败', 'danger'); }
+    });
+}
+
+// 分配顾问
+function openAssign(id, currentAdmin) {
+    document.getElementById('assignLeadId').value = id;
+    document.getElementById('assignAdminId').value = currentAdmin || '';
+    var m = bootstrap.Modal.getInstance(document.getElementById('assignModal')) || new bootstrap.Modal(document.getElementById('assignModal'));
+    m.show();
+}
+function submitAssign() {
+    var id = document.getElementById('assignLeadId').value;
+    var adminId = document.getElementById('assignAdminId').value;
+    if (!adminId) { showToast('请选择顾问', 'warning'); return; }
+    adminFetch('/admin/lead/' + id + '/assign', {
+        method: 'PUT',
+        body: JSON.stringify({ admin_id: parseInt(adminId) })
+    }).then(function(r) { return r; }).then(function(result) {
+        if (result.code === 200) {
+            showToast('分配成功', 'success');
+            var m = bootstrap.Modal.getInstance(document.getElementById('assignModal'));
+            if (m) m.hide();
+            loadData();
+        } else { showToast(result.msg || '分配失败', 'danger'); }
+    });
+}
+
+// 跟进记录
+function openFollowUp(id) {
+    document.getElementById('followUpLeadId').value = id;
+    document.getElementById('followUpContent').value = '';
+    var m = bootstrap.Modal.getInstance(document.getElementById('followUpModal')) || new bootstrap.Modal(document.getElementById('followUpModal'));
+    m.show();
+}
+function submitFollowUp() {
+    var id = document.getElementById('followUpLeadId').value;
+    var content = document.getElementById('followUpContent').value.trim();
+    if (!content) { showToast('请输入跟进内容', 'warning'); return; }
+    adminFetch('/admin/lead/' + id + '/follow-up', {
+        method: 'POST',
+        body: JSON.stringify({ content: content })
+    }).then(function(r) { return r; }).then(function(result) {
+        if (result.code === 200) {
+            showToast('跟进记录添加成功', 'success');
+            var m = bootstrap.Modal.getInstance(document.getElementById('followUpModal'));
+            if (m) m.hide();
+            loadData();
+        } else { showToast(result.msg || '操作失败', 'danger'); }
+    });
+}
+
+// 删除
+function deleteLead(id) {
+    if (!confirm('确定要删除该线索吗？')) return;
+    adminFetch('/admin/lead/' + id, { method: 'DELETE' })
+    .then(function(r) { return r; }).then(function(result) {
+        if (result.code === 200) { showToast('删除成功', 'success'); loadData(); }
+        else { showToast(result.msg || '删除失败', 'danger'); }
+    });
+}
+
+// 批量删除
+function batchDelete() {
+    var ids = [];
+    document.querySelectorAll('.row-check:checked').forEach(function(cb) { ids.push(cb.value); });
+    if (!ids.length) { showToast('请先选择要删除的线索', 'warning'); return; }
+    if (!confirm('确定要删除选中的 ' + ids.length + ' 条线索吗？')) return;
+    adminFetch('/admin/lead/batch-delete', {
+        method: 'POST',
+        body: JSON.stringify({ ids: ids })
+    }).then(function(r) { return r; }).then(function(result) {
+        if (result.code === 200) { showToast(result.msg || '批量删除成功', 'success'); loadData(); }
+        else { showToast(result.msg || '删除失败', 'danger'); }
+    });
+}
+
+// 导出
+function exportData() {
+    var status = document.getElementById('searchStatus').value;
+    var startTime = document.getElementById('searchStartTime').value;
+    var endTime = document.getElementById('searchEndTime').value;
+    var url = '/admin/lead/export?';
+    if (status !== '') url += 'status=' + status + '&';
+    if (startTime) url += 'start_time=' + startTime + '&';
+    if (endTime) url += 'end_time=' + endTime + '&';
+    adminFetch(url).then(function(r) { return r; }).then(function(result) {
+        if (result.code === 200 && result.data) {
+            // 生成CSV
+            var csv = '\uFEFF姓名,手机,邮箱,微信,学历,预算,入学时间,状态,来源,提交时间\n';
+            for (var i = 0; i < result.data.length; i++) {
+                var d = result.data[i];
+                csv += '"' + (d.name||'') + '","' + (d.phone||'') + '","' + (d.email||'') + '","' + (d.wechat||'') + '","' + (d.education_level||'') + '","' + (d.budget||'') + '","' + (d.intake_time||'') + '","' + (d.status_text||'') + '","' + (d.source||'') + '","' + (d.create_time||'') + '"\n';
+            }
+            var blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = '线索导出_' + new Date().toISOString().slice(0,10) + '.csv';
+            a.click();
+            showToast('导出成功', 'success');
+        } else { showToast(result.msg || '导出失败', 'danger'); }
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadAssignees();
+    loadData();
+});
+</script>
+{/block}

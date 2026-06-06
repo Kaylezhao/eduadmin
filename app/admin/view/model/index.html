@@ -473,16 +473,22 @@
 (function() {
     // ============ 公共函数 ============
 
-    function api(url, method, data, callback) {
-        var opts = {
-            method: method || 'GET'
-        };
-        if (data) {
-            opts.body = JSON.stringify(data);
-        }
-        adminFetch(url, opts)
-            .then(function(result) { callback(null, result); })
-            .catch(function(err) { callback(err || new Error('Network error'), null); });
+    // 快捷 API 封装 — 基于 adminFetch（自动处理 401/403/500）
+    function apiGet(url) {
+        return adminFetch(url);
+    }
+    function apiPost(url, data) {
+        return adminFetch(url, { method: 'POST', body: JSON.stringify(data) });
+    }
+    function apiPut(url, data) {
+        return adminFetch(url, { method: 'PUT', body: JSON.stringify(data) });
+    }
+    function apiDelete(url) {
+        return adminFetch(url, { method: 'DELETE' });
+    }
+    // i18n 快捷
+    function _t(key, fallback) {
+        return (typeof t === 'function') ? t(key, fallback) : fallback;
     }
 
     // ============ 视图状态管理 ============
@@ -589,16 +595,17 @@
     function loadModels() {
         var url = '/admin/model/list?page=' + modelPage + '&limit=' + modelLimit;
         if (modelKeyword) url += '&keyword=' + encodeURIComponent(modelKeyword);
-        api(url, 'GET', null, function(err, result) {
-            if (err) { showToast('加载失败: ' + err.message, 'danger'); return; }
-            if (result.code === 200) {
-                renderModelList(result.data.list);
-                renderModelPagination(result.data.total, result.data.page, result.data.limit);
-                updateModelStats(result.data.list);
-            } else {
-                showToast(result.msg || '加载失败', 'danger')
-            }
-        });
+        apiGet(url)
+            .then(function(result) {
+                if (result.code === 200) {
+                    renderModelList(result.data.list);
+                    renderModelPagination(result.data.total, result.data.page, result.data.limit);
+                    updateModelStats(result.data.list);
+                } else {
+                    UI.toast(result.msg || 'common.load_failed', 'error');
+                }
+            })
+            .catch(function() { /* adminFetch 已统一处理 HTTP 错误 */ });
     }
 
     function renderModelList(list) {
@@ -662,14 +669,15 @@
 
     // ============ 字段管理逻辑 ============
     function loadFields() {
-        api('/admin/model/' + currentModelId + '/fields', 'GET', null, function(err, result) {
-            if (err) { showToast('加载失败', 'danger'); return; }
-            if (result.code === 200) {
-                renderFieldList(result.data);
-            } else {
-                showToast(result.msg || '加载失败', 'danger')
-            }
-        });
+        apiGet('/admin/model/' + currentModelId + '/fields')
+            .then(function(result) {
+                if (result.code === 200) {
+                    renderFieldList(result.data);
+                } else {
+                    UI.toast(result.msg || 'common.load_failed', 'error');
+                }
+            })
+            .catch(function() { /* adminFetch 已统一处理 */ });
     }
 
     var TYPE_NAMES = {
@@ -705,14 +713,16 @@
 
     // ============ 内容管理逻辑 ============
     function loadContentModelInfo() {
-        api('/admin/model/' + currentModelId + '/content-info', 'GET', null, function(err, result) {
-            if (err || result.code !== 200) {
-                showToast(result.msg || '加载模型配置失败', 'danger')
-                return;
-            }
-            currentContentModelInfo = result.data;
-            renderContentHeaders();
-        });
+        apiGet('/admin/model/' + currentModelId + '/content-info')
+            .then(function(result) {
+                if (result.code === 200) {
+                    currentContentModelInfo = result.data;
+                    renderContentHeaders();
+                } else {
+                    UI.toast(result.msg || 'common.load_failed', 'error');
+                }
+            })
+            .catch(function() { /* adminFetch 已统一处理 */ });
     }
 
     function renderContentHeaders() {
@@ -732,19 +742,20 @@
     function loadContentList() {
         var url = '/admin/model/' + currentModelId + '/content-list?page=' + contentPage + '&limit=' + contentLimit;
         if (contentKeyword) url += '&keyword=' + encodeURIComponent(contentKeyword);
-        api(url, 'GET', null, function(err, result) {
-            if (err) { showToast('加载失败', 'danger'); return; }
-            if (result.code === 200) {
-                document.getElementById('contentTotal').textContent = result.data.total;
-                document.getElementById('contentToday').textContent = result.data.list.filter(function(item) {
-                    return item.create_time && item.create_time.startsWith(new Date().toISOString().split('T')[0]);
-                }).length;
-                renderContentList(result.data.list);
-                renderContentPagination(result.data.total, result.data.page, result.data.limit);
-            } else {
-                showToast(result.msg || '加载失败', 'danger')
-            }
-        });
+        apiGet(url)
+            .then(function(result) {
+                if (result.code === 200) {
+                    document.getElementById('contentTotal').textContent = result.data.total;
+                    document.getElementById('contentToday').textContent = result.data.list.filter(function(item) {
+                        return item.create_time && item.create_time.startsWith(new Date().toISOString().split('T')[0]);
+                    }).length;
+                    renderContentList(result.data.list);
+                    renderContentPagination(result.data.total, result.data.page, result.data.limit);
+                } else {
+                    UI.toast(result.msg || 'common.load_failed', 'error');
+                }
+            })
+            .catch(function() { /* adminFetch 已统一处理 */ });
     }
 
     function renderContentList(list) {
@@ -970,12 +981,13 @@
 
     // 保存模型
     document.getElementById('btnSaveModel').addEventListener('click', function() {
+        var btn = this;
         var id = document.getElementById('modelId').value;
         var name = document.getElementById('modelName').value.trim();
         var table_name = document.getElementById('tableName').value.trim();
-        if (!name) { showToast('请输入模型名称', 'danger'); return; }
-        if (!table_name) { showToast('请输入数据表名', 'danger'); return; }
-        if (!/^[a-z][a-z0-9_]*$/.test(table_name)) { showToast('表名格式不正确', 'danger'); return; }
+        if (!name) { UI.toast('model.model_name_required', 'warning'); return; }
+        if (!table_name) { UI.toast('model.table_name_required', 'warning'); return; }
+        if (!/^[a-z][a-z0-9_]*$/.test(table_name)) { UI.toast('model.table_name_invalid', 'warning'); return; }
         var data = {
             name: name, table_name: table_name,
             description: document.getElementById('modelDesc').value.trim(),
@@ -983,41 +995,61 @@
             status: parseInt(document.getElementById('modelStatus').value)
         };
         var url = id ? '/admin/model/' + id : '/admin/model';
-        var method = id ? 'PUT' : 'POST';
-        api(url, method, data, function(err, result) {
-            if (err) { showToast('网络错误', 'danger'); return; }
-            if (result.code === 200) {
-                showToast(id ? '更新成功' : '创建成功');
-                bootstrap.Modal.getInstance(document.getElementById('modelModal')).hide();
-                loadModels();
-            } else { showToast(result.msg || '保存失败', 'danger'); }
-        });
+        var requestFn = id ? apiPut : apiPost;
+        UI.btnLoading(btn, true, 'common.saving');
+        requestFn(url, data)
+            .then(function(result) {
+                UI.btnLoading(btn, false);
+                if (result.code === 200) {
+                    UI.toast(id ? 'common.update_success' : 'common.create_success', 'success');
+                    bootstrap.Modal.getInstance(document.getElementById('modelModal')).hide();
+                    loadModels();
+                } else {
+                    UI.toast(result.msg || 'common.save_failed', 'error');
+                }
+            })
+            .catch(function() { UI.btnLoading(btn, false); });
     });
 
     // 编辑模型
     function openEditModel(id) {
-        api('/admin/model/' + id, 'GET', null, function(err, result) {
-            if (err || result.code !== 200) { showToast(result.msg || '加载失败', 'danger'); return; }
-            var d = result.data;
-            document.getElementById('modelId').value = d.id;
-            document.getElementById('modelName').value = d.name;
-            document.getElementById('tableName').value = d.table_name;
-            document.getElementById('tableName').readOnly = true;
-            document.getElementById('modelDesc').value = d.description || '';
-            document.getElementById('modelSort').value = d.sort || 0;
-            document.getElementById('modelStatus').value = d.status;
-            document.getElementById('modelModalTitle').textContent = '编辑模型';
-            new bootstrap.Modal(document.getElementById('modelModal')).show();
-        });
+        apiGet('/admin/model/' + id)
+            .then(function(result) {
+                if (result.code !== 200) { UI.toast(result.msg || 'common.load_failed', 'error'); return; }
+                var d = result.data;
+                document.getElementById('modelId').value = d.id;
+                document.getElementById('modelName').value = d.name;
+                document.getElementById('tableName').value = d.table_name;
+                document.getElementById('tableName').readOnly = true;
+                document.getElementById('modelDesc').value = d.description || '';
+                document.getElementById('modelSort').value = d.sort || 0;
+                document.getElementById('modelStatus').value = d.status;
+                document.getElementById('modelModalTitle').textContent = _t('model.edit_model', '编辑模型');
+                new bootstrap.Modal(document.getElementById('modelModal')).show();
+            })
+            .catch(function() { /* adminFetch 已统一处理 */ });
     }
 
     // 删除模型
     function deleteModel(id) {
-        if (!confirm('确定要删除该模型吗？这将同时删除对应的数据表和所有数据！')) return;
-        api('/admin/model/' + id, 'DELETE', null, function(err, result) {
-            if (err) { showToast('网络错误', 'danger'); return; }
-            if (result.code === 200) { showToast('删除成功'); loadModels(); }
-            else { showToast(result.msg || '删除失败', 'danger'); }
+        UI.confirm({
+            title: _t('common.confirm_delete', '确认删除'),
+            message: _t('model.confirm_delete_model', '确定要删除该模型吗？这将同时删除对应的数据表和所有数据！'),
+            icon: 'bi-trash',
+            level: 'danger',
+            confirmText: _t('common.confirm_delete_btn', '确认删除'),
+            onConfirm: function() {
+                return apiDelete('/admin/model/' + id)
+                    .then(function(result) {
+                        if (result.code === 200) {
+                            UI.toast('common.delete_success', 'success');
+                            loadModels();
+                        } else {
+                            UI.toast(result.msg || 'common.delete_failed', 'error');
+                            return Promise.reject(new Error(result.msg));
+                        }
+                    });
+            }
         });
     }
 
@@ -1039,16 +1071,17 @@
 
     // 保存字段
     document.getElementById('btnSaveField').addEventListener('click', function() {
+        var btn = this;
         var id = document.getElementById('fieldId').value;
         var field_name = document.getElementById('fieldName').value.trim();
         var field_name_db = document.getElementById('fieldNameDb').value.trim();
         var field_type = document.getElementById('fieldType').value;
         var options = document.getElementById('fieldOptions').value.trim();
-        if (!field_name) { showToast('请输入字段名称', 'danger'); return; }
-        if (!field_name_db) { showToast('请输入字段名', 'danger'); return; }
-        if (!/^[a-z][a-z0-9_]*$/.test(field_name_db)) { showToast('字段名格式不正确', 'danger'); return; }
+        if (!field_name) { UI.toast('model.field_name_required', 'warning'); return; }
+        if (!field_name_db) { UI.toast('model.field_key_required', 'warning'); return; }
+        if (!/^[a-z][a-z0-9_]*$/.test(field_name_db)) { UI.toast('model.field_key_invalid', 'warning'); return; }
         if ((field_type === 'select' || field_type === 'radio' || field_type === 'checkbox') && !options) {
-            showToast('请输入选项值', 'danger'); return;
+            UI.toast('model.field_options_required', 'warning'); return;
         }
         var data = {
             field_name: field_name, field_name_db: field_name_db, field_type: field_type,
@@ -1061,48 +1094,61 @@
             options: options
         };
         var url = id ? '/admin/model/field/' + id : '/admin/model/' + currentModelId + '/field';
-        var method = id ? 'PUT' : 'POST';
-        api(url, method, data, function(err, result) {
-            if (err) { showToast('网络错误', 'danger'); return; }
-            if (result.code === 200) {
-                showToast(id ? '更新成功' : '创建成功');
-                bootstrap.Modal.getInstance(document.getElementById('fieldModal')).hide();
-                loadFields();
-            } else { showToast(result.msg || '保存失败', 'danger'); }
-        });
+        var requestFn = id ? apiPut : apiPost;
+        UI.btnLoading(btn, true, 'common.saving');
+        requestFn(url, data)
+            .then(function(result) {
+                UI.btnLoading(btn, false);
+                if (result.code === 200) {
+                    UI.toast(id ? 'common.update_success' : 'common.create_success', 'success');
+                    bootstrap.Modal.getInstance(document.getElementById('fieldModal')).hide();
+                    loadFields();
+                } else {
+                    UI.toast(result.msg || 'common.save_failed', 'error');
+                }
+            })
+            .catch(function() { UI.btnLoading(btn, false); });
     });
 
     // 编辑字段
     function openEditField(id) {
-        api('/admin/model/field/' + id, 'GET', null, function(err, result) {
-            if (err || result.code !== 200) { showToast(result.msg || '加载失败', 'danger'); return; }
-            var d = result.data;
-            document.getElementById('fieldId').value = d.id;
-            document.getElementById('fieldName').value = d.field_label || d.field_name || '';
-            document.getElementById('fieldNameDb').value = d.field_name || '';
-            document.getElementById('fieldNameDb').readOnly = true;
-            document.getElementById('fieldType').value = d.field_type;
-            document.getElementById('fieldSort').value = d.sort || 0;
-            document.getElementById('fieldRequired').checked = d.is_required == 1;
-            document.getElementById('fieldShow').checked = d.is_show == 1;
-            document.getElementById('fieldDefault').value = d.default_value || '';
-            document.getElementById('fieldValidate').value = d.validate_rule || '';
-            document.getElementById('fieldTips').value = d.tips || '';
-            document.getElementById('fieldOptions').value = d.options || '';
-            var t = d.field_type;
-            document.getElementById('optionsField').style.display = (t === 'select' || t === 'radio' || t === 'checkbox') ? 'block' : 'none';
-            document.getElementById('fieldModalTitle').textContent = '编辑字段';
-            new bootstrap.Modal(document.getElementById('fieldModal')).show();
-        });
+        apiGet('/admin/model/field/' + id)
+            .then(function(result) {
+                if (result.code !== 200) { UI.toast(result.msg || 'common.load_failed', 'error'); return; }
+                var d = result.data;
+                document.getElementById('fieldId').value = d.id;
+                document.getElementById('fieldName').value = d.field_label || d.field_name || '';
+                document.getElementById('fieldNameDb').value = d.field_name || '';
+                document.getElementById('fieldNameDb').readOnly = true;
+                document.getElementById('fieldType').value = d.field_type;
+                document.getElementById('fieldSort').value = d.sort || 0;
+                document.getElementById('fieldRequired').checked = d.is_required == 1;
+                document.getElementById('fieldShow').checked = d.is_show == 1;
+                document.getElementById('fieldDefault').value = d.default_value || '';
+                document.getElementById('fieldValidate').value = d.validate_rule || '';
+                document.getElementById('fieldTips').value = d.tips || '';
+                document.getElementById('fieldOptions').value = d.options || '';
+                var t = d.field_type;
+                document.getElementById('optionsField').style.display = (t === 'select' || t === 'radio' || t === 'checkbox') ? 'block' : 'none';
+                document.getElementById('fieldModalTitle').textContent = _t('model.edit_field', '编辑字段');
+                new bootstrap.Modal(document.getElementById('fieldModal')).show();
+            })
+            .catch(function() { /* adminFetch 已统一处理 */ });
     }
 
     // 删除字段
     function deleteField(id) {
-        if (!confirm('确定要删除该字段吗？')) return;
-        api('/admin/model/field/' + id, 'DELETE', null, function(err, result) {
-            if (err) { showToast('网络错误', 'danger'); return; }
-            if (result.code === 200) { showToast('删除成功'); loadFields(); }
-            else { showToast(result.msg || '删除失败', 'danger'); }
+        UI.confirmDanger(_t('model.field', '该字段'), function() {
+            return apiDelete('/admin/model/field/' + id)
+                .then(function(result) {
+                    if (result.code === 200) {
+                        UI.toast('common.delete_success', 'success');
+                        loadFields();
+                    } else {
+                        UI.toast(result.msg || 'common.delete_failed', 'error');
+                        return Promise.reject(new Error(result.msg));
+                    }
+                });
         });
     }
 
@@ -1135,18 +1181,27 @@
             return parseInt(item.value);
         });
         if (selectedIds.length === 0) {
-            showToast('请选择要删除的内容', 'danger')
+            UI.toast('model.select_content_first', 'warning');
             return;
         }
-        if (!confirm('确定要删除选中的 ' + selectedIds.length + ' 条内容吗？此操作不可恢复！')) return;
-        api('/admin/model/' + currentModelId + '/content-batch-delete', 'POST', { ids: selectedIds }, function(err, result) {
-            if (err) { showToast('网络错误', 'danger'); return; }
-            if (result.code === 200) {
-                showToast(result.message || '删除成功', 'success');
-                document.getElementById('selectAllContent').checked = false;
-                loadContentList();
-            } else {
-                showToast(result.message || '删除失败', 'danger')
+        UI.confirm({
+            title: _t('common.confirm_delete', '确认删除'),
+            message: _t('model.confirm_batch_delete', '确定要删除选中的 ' + selectedIds.length + ' 条内容吗？此操作不可恢复！'),
+            icon: 'bi-trash',
+            level: 'danger',
+            confirmText: _t('common.confirm_delete_btn', '确认删除'),
+            onConfirm: function() {
+                return apiPost('/admin/model/' + currentModelId + '/content-batch-delete', { ids: selectedIds })
+                    .then(function(result) {
+                        if (result.code === 200) {
+                            UI.toast('common.delete_success', 'success');
+                            document.getElementById('selectAllContent').checked = false;
+                            loadContentList();
+                        } else {
+                            UI.toast(result.message || 'common.delete_failed', 'error');
+                            return Promise.reject(new Error(result.message));
+                        }
+                    });
             }
         });
     });
@@ -1175,6 +1230,7 @@
 
     // 保存内容
     document.getElementById('btnSaveContent').addEventListener('click', function() {
+        var btn = this;
         var id = document.getElementById('contentId').value;
         var form = document.getElementById('contentForm');
         var data = {};
@@ -1193,12 +1249,12 @@
                     var values = Array.from(checkboxes).map(function(cb) { return cb.value; });
                     value = values.join(',');
                     if (field.is_required && !value) {
-                        errors.push((field.field_label || field.field_name) + ' 不能为空');
+                        errors.push((field.field_label || field.field_name));
                     }
                 } else {
                     value = input.value;
                     if (field.is_required && !value) {
-                        errors.push((field.field_label || field.field_name) + ' 不能为空');
+                        errors.push((field.field_label || field.field_name));
                     }
                 }
 
@@ -1216,72 +1272,79 @@
         }
 
         if (errors.length > 0) {
-            showToast(errors.join('；'), 'danger')
+            UI.toast(_t('model.required_fields_hint', '请填写必填字段') + ': ' + errors.join(', '), 'warning');
             return;
         }
 
         var url = id ? '/admin/model/' + currentModelId + '/content/' + id : '/admin/model/' + currentModelId + '/content';
-        var method = id ? 'PUT' : 'POST';
-        api(url, method, data, function(err, result) {
-            if (err) { showToast('网络错误', 'danger'); return; }
-            if (result.code === 200) {
-                showToast(result.message || (id ? '更新成功' : '创建成功'), 'success');
-                bootstrap.Modal.getInstance(document.getElementById('contentModal')).hide();
-                loadContentList();
-            } else {
-                showToast(result.message || '删除失败', 'danger')
-            }
-        });
+        var requestFn = id ? apiPut : apiPost;
+        UI.btnLoading(btn, true, 'common.saving');
+        requestFn(url, data)
+            .then(function(result) {
+                UI.btnLoading(btn, false);
+                if (result.code === 200) {
+                    UI.toast(id ? 'common.update_success' : 'common.create_success', 'success');
+                    bootstrap.Modal.getInstance(document.getElementById('contentModal')).hide();
+                    loadContentList();
+                } else {
+                    UI.toast(result.message || 'common.save_failed', 'error');
+                }
+            })
+            .catch(function() { UI.btnLoading(btn, false); });
     });
 
     // 编辑内容
     function openEditContent(id) {
-        api('/admin/model/' + currentModelId + '/content/' + id, 'GET', null, function(err, result) {
-            if (err || result.code !== 200) {
-                showToast(result.msg || '加载失败', 'danger')
-                return;
-            }
-            document.getElementById('contentId').value = id;
-            document.getElementById('contentModalTitle').textContent = '编辑内容';
-            renderContentFormFields();
+        apiGet('/admin/model/' + currentModelId + '/content/' + id)
+            .then(function(result) {
+                if (result.code !== 200) {
+                    UI.toast(result.msg || 'common.load_failed', 'error');
+                    return;
+                }
+                document.getElementById('contentId').value = id;
+                document.getElementById('contentModalTitle').textContent = _t('model.edit_content', '编辑内容');
+                renderContentFormFields();
 
-            // 填充数据
-            var data = result.data;
-            if (currentContentModelInfo && currentContentModelInfo.fields) {
-                currentContentModelInfo.fields.forEach(function(field) {
-                    if (!field.is_show) return;
-                    var input = document.querySelector('[name="' + field.field_name + '"]');
-                    if (!input) return;
+                // 填充数据
+                var data = result.data;
+                if (currentContentModelInfo && currentContentModelInfo.fields) {
+                    currentContentModelInfo.fields.forEach(function(field) {
+                        if (!field.is_show) return;
+                        var input = document.querySelector('[name="' + field.field_name + '"]');
+                        if (!input) return;
 
-                    if (field.field_type === 'checkbox') {
-                        var values = data[field.field_name] ? data[field.field_name].split(',') : [];
-                        values.forEach(function(val) {
-                            var checkbox = document.querySelector('[name="' + field.field_name + '[]"][value="' + val + '"]');
-                            if (checkbox) checkbox.checked = true;
-                        });
-                    } else if (field.field_type === 'radio') {
-                        var radio = document.querySelector('[name="' + field.field_name + '"][value="' + data[field.field_name] + '"]');
-                        if (radio) radio.checked = true;
-                    } else {
-                        input.value = data[field.field_name] || '';
-                    }
-                });
-            }
-            new bootstrap.Modal(document.getElementById('contentModal')).show();
-        });
+                        if (field.field_type === 'checkbox') {
+                            var values = data[field.field_name] ? data[field.field_name].split(',') : [];
+                            values.forEach(function(val) {
+                                var checkbox = document.querySelector('[name="' + field.field_name + '[]"][value="' + val + '"]');
+                                if (checkbox) checkbox.checked = true;
+                            });
+                        } else if (field.field_type === 'radio') {
+                            var radio = document.querySelector('[name="' + field.field_name + '"][value="' + data[field.field_name] + '"]');
+                            if (radio) radio.checked = true;
+                        } else {
+                            input.value = data[field.field_name] || '';
+                        }
+                    });
+                }
+                new bootstrap.Modal(document.getElementById('contentModal')).show();
+            })
+            .catch(function() { /* adminFetch 已统一处理 */ });
     }
 
     // 删除内容
     function deleteContent(id) {
-        if (!confirm('确定要删除该内容吗？此操作不可恢复！')) return;
-        api('/admin/model/' + currentModelId + '/content/' + id, 'DELETE', null, function(err, result) {
-            if (err) { showToast('网络错误', 'danger'); return; }
-            if (result.code === 200) {
-                showToast('删除成功', 'success');
-                loadContentList();
-            } else {
-                showToast(result.message || '删除失败', 'danger')
-            }
+        UI.confirmDanger(_t('model.content_item', '该内容'), function() {
+            return apiDelete('/admin/model/' + currentModelId + '/content/' + id)
+                .then(function(result) {
+                    if (result.code === 200) {
+                        UI.toast('common.delete_success', 'success');
+                        loadContentList();
+                    } else {
+                        UI.toast(result.message || 'common.delete_failed', 'error');
+                        return Promise.reject(new Error(result.message));
+                    }
+                });
         });
     }
 
@@ -1406,13 +1469,13 @@
             .then(function(r) { return r.json(); })
             .then(function(result) {
                 if (result.code === 200) {
-                    showToast('上传成功', 'success');
+                    UI.toast('common.upload_success', 'success');
                     loadPickerImages();
                 } else {
-                    showToast(result.message || '上传失败', 'danger');
+                    UI.toast(result.message || 'common.upload_failed', 'error');
                 }
             })
-            .catch(function() { showToast('上传失败', 'danger'); });
+            .catch(function() { UI.toast('common.upload_failed', 'error'); });
             input.value = '';
         };
         input.click();
@@ -1422,7 +1485,7 @@
     document.getElementById('btnConfirmPicker').addEventListener('click', function() {
         var url = pickerSelectedUrl || document.getElementById('pickerManualUrl').value.trim();
         if (!url) {
-            showToast('请选择一张图片或输入URL', 'warning');
+            UI.toast('model.select_image_first', 'warning');
             return;
         }
         if (pickerCurrentField) {

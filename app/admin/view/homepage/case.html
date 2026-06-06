@@ -166,7 +166,7 @@ function loadData() {
     .then(function(result) {
         if (result.code === 200) {
             renderTable(result.data.list || []);
-            renderPagination(result.data.total, result.data.page, result.data.page_size);
+            renderPagination(result.data.total, result.data.page, result.data.page_size, function(p) { currentPage = p; loadData(); });
         } else { showToast(result.message || '加载失败', 'danger'); }
     }).catch(function() { showToast('网络错误', 'danger'); });
 }
@@ -205,25 +205,7 @@ function renderTable(list) {
     document.getElementById('tableBody').innerHTML = html;
 }
 
-function renderPagination(total, page, size) {
-    var totalP = Math.ceil(total / size) || 1;
-    var el = document.getElementById('pagination');
-    if (totalP <= 1) { el.innerHTML = ''; return; }
-    var html = '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">';
-    html += '<span style="font-size:13px;color:var(--color-text-secondary);">共 <strong>' + total + '</strong> 条</span>';
-    html += '<nav><ul class="pagination pagination-sm mb-0">';
-    html += '<li class="page-item ' + (page <= 1 ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="if(' + page + '>1)goPage(' + (page-1) + ')">上一页</a></li>';
-    var start = Math.max(1, page - 2), end = Math.min(totalP, page + 2);
-    if (start > 1) { html += '<li class="page-item"><a class="page-link" href="javascript:void(0)" onclick="goPage(1)">1</a></li>'; if (start > 2) html += '<li class="page-item disabled"><span class="page-link">...</span></li>'; }
-    for (var i = start; i <= end; i++) html += '<li class="page-item ' + (i === page ? 'active' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + i + ')">' + i + '</a></li>';
-    if (end < totalP) { if (end < totalP - 1) html += '<li class="page-item disabled"><span class="page-link">...</span></li>'; html += '<li class="page-item"><a class="page-link" href="javascript:void(0)" onclick="goPage(' + totalP + ')">' + totalP + '</a></li>'; }
-    html += '<li class="page-item ' + (page >= totalP ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" onclick="if(' + page + '<' + totalP + ')goPage(' + (page+1) + ')">下一页</a></li>';
-    html += '</ul></nav></div>';
-    el.innerHTML = html;
-}
-
-function goPage(p) { currentPage = p; loadData(); }
-function resetSearch() { document.getElementById('searchKeyword').value = ''; document.getElementById('searchStatus').value = ''; currentPage = 1; loadData(); }
+function resetSearch() { resetSearchFields(['searchKeyword', 'searchStatus'], function() { currentPage = 1; loadData(); }); }
 
 function openAdd() {
     document.getElementById('editId').value = '';
@@ -288,10 +270,7 @@ function doSave() {
 }
 
 function doDelete(id, name) {
-    if (!confirm('确定要删除「' + name + '」吗？')) return;
-    adminFetch('/admin/homepage/case/' + id, { method: 'DELETE' })
-    .then(function(result) { if (result.code === 200) { showToast('删除成功'); loadData(); } else { showToast(result.message || '删除失败', 'danger'); } })
-    .catch(function() { showToast('网络错误', 'danger'); });
+    confirmDelete('/admin/homepage/case/' + id, name, loadData);
 }
 
 function triggerUpload() { document.getElementById('uploadInput').click(); }
@@ -315,7 +294,6 @@ function updateAvatarPreview(url) {
     else { preview.innerHTML = '<i class="bi bi-person"></i>'; preview.className = 'case-avatar-preview empty'; }
 }
 
-function escHtml(str) { if (!str) return ''; var div = document.createElement('div'); div.textContent = str; return div.innerHTML; }
-function escAttr(str) { if (!str) return ''; return str.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+// escHtml / escAttr 已由 common.js 提供
 </script>
 {/block}

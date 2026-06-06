@@ -25,7 +25,15 @@ class AuthService
 
     public function __construct()
     {
-        $this->secret = config('app.jwt_secret', 'eduadmin_jwt_secret_key_2026');
+        $this->secret = config('app.jwt_secret', '');
+
+        // 生产安全强制：JWT_SECRET 必须配置且长度不低于 32 位
+        if (empty($this->secret) || strlen($this->secret) < 32) {
+            throw new \RuntimeException(
+                'JWT_SECRET 未配置或长度不足 32 位，请在 .env 中设置安全的随机密钥。' .
+                '生成方式: php -r "echo bin2hex(random_bytes(32));"'
+            );
+        }
     }
 
     /**

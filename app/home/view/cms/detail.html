@@ -102,7 +102,7 @@
                     <!-- 上下篇 -->
                     <div class="article-nav">
                         {notempty name="prevContent"}
-                        <a href="{\app\common\service\UrlService::detail($prevContent)}" class="article-nav-item prev">
+                        <a href="{$prevContent.url|default=''}" class="article-nav-item prev">
                             <span class="nav-direction">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
                                 上一篇
@@ -118,7 +118,7 @@
                         </div>
                         {/notempty}
                         {notempty name="nextContent"}
-                        <a href="{\app\common\service\UrlService::detail($nextContent)}" class="article-nav-item next">
+                        <a href="{$nextContent.url|default=''}" class="article-nav-item next">
                             <span class="nav-direction">
                                 下一篇
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
@@ -155,7 +155,7 @@
                         <h4 class="widget-title">相关推荐</h4>
                         <div class="related-articles">
                             {foreach name="relatedList" item="rel"}
-                            <a href="{\app\common\service\UrlService::detail($rel)}" class="related-item">
+                            <a href="{$rel.url|default=''}" class="related-item">
                                 <div class="related-thumb">
                                     {notempty name="rel.thumb"}
                                     <img src="{$rel.thumb}" alt="{$rel.title}">

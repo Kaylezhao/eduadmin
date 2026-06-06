@@ -1,4 +1,4 @@
-<?php /*a:2:{s:65:"D:\phpstudy_pro\WWW\tpadmin\eduadmin\app\admin\view\ad\index.html";i:1778593486;s:70:"D:\phpstudy_pro\WWW\tpadmin\eduadmin\app\admin\view\iframe_layout.html";i:1778599497;}*/ ?>
+<?php /*a:2:{s:65:"D:\phpstudy_pro\WWW\tpadmin\eduadmin\app\admin\view\ad\index.html";i:1778680052;s:70:"D:\phpstudy_pro\WWW\tpadmin\eduadmin\app\admin\view\iframe_layout.html";i:1778680051;}*/ ?>
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -370,9 +370,66 @@
             gap: 10px;
             align-items: flex-end;
             margin-bottom: 16px;
+            padding: 16px 18px;
+            background: var(--c-bg-card);
+            border: 1px solid var(--c-border);
+            border-radius: var(--r-lg);
+            box-shadow: var(--shadow-xs);
+        }
+        .filter-bar .filter-item {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .filter-bar .filter-label {
+            font-size: 12.5px;
+            font-weight: 500;
+            color: var(--c-text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            white-space: nowrap;
+        }
+        .filter-bar .filter-label i {
+            font-size: 13px;
+            color: var(--c-text-tertiary);
         }
         .filter-bar .form-control,
         .filter-bar .form-select { max-width: 200px; }
+        .filter-bar .filter-actions {
+            display: flex;
+            gap: 8px;
+            align-items: flex-end;
+            margin-left: auto;
+            padding-top: 2px;
+        }
+        .filter-bar .filter-toggle {
+            background: none;
+            border: 1px solid var(--c-border);
+            border-radius: var(--r-sm);
+            padding: 4px 10px;
+            font-size: 12px;
+            color: var(--c-text-secondary);
+            cursor: pointer;
+            transition: all var(--transition);
+            font-family: var(--font);
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .filter-bar .filter-toggle:hover {
+            border-color: var(--c-primary);
+            color: var(--c-primary);
+            background: var(--c-primary-bg);
+        }
+        .filter-bar .filter-extra { display: flex; }
+        @media (max-width: 767px) {
+            .filter-bar { flex-direction: column; align-items: stretch; }
+            .filter-bar .filter-actions { margin-left: 0; }
+            .filter-bar .form-control,
+            .filter-bar .form-select { max-width: none !important; }
+            .filter-bar .filter-extra { display: none; }
+        }
 
         /* =============================================
            Pagination
@@ -1758,9 +1815,10 @@ function renderAds(list) {
     for (var i = 0; i < list.length; i++) {
         var item = list[i];
         var isActive = item.status === 1;
-        var statusBadge = isActive
-            ? '<span class="status-dot on">启用</span>'
-            : '<span class="status-dot off">禁用</span>';
+        var statusToggle = '<div class="form-check form-switch" style="padding:0;min-height:auto;margin:0;display:inline-block;">' +
+            '<input class="form-check-input" type="checkbox" role="switch" style="margin:0;cursor:pointer;" ' + (isActive ? 'checked' : '') + 
+            ' onchange="toggleAdStatus(' + item.id + ', this.checked ? 1 : 0)">' +
+            '</div>';
         var imgTag = item.image
             ? '<img class="ad-thumb" src="' + item.image + '" alt="广告">'
             : '<div class="ad-thumb-placeholder"><i class="bi bi-image" style="color:var(--color-text-tertiary);font-size:20px;"></i></div>';
@@ -1771,11 +1829,10 @@ function renderAds(list) {
             + '<td>' + imgTag + '</td>'
             + '<td><span style="font-weight:500;">' + (item.title || '无标题') + '</span>' + (linkHtml ? '<br>' + linkHtml : '') + '</td>'
             + '<td style="text-align:center;">' + (item.click_count || 0) + '</td>'
-            + '<td>' + statusBadge + '</td>'
+            + '<td style="text-align:center;">' + statusToggle + '</td>'
             + '<td>'
             +   '<div class="ad-action-group">'
             +     '<button class="btn btn-sm btn-outline-primary" onclick="openEditModal(' + item.id + ')"><i class="bi bi-pencil"></i> 编辑</button>'
-            +     '<button class="btn btn-sm ' + (isActive ? 'btn-outline-secondary' : 'btn-outline-success') + '" onclick="toggleAdStatus(' + item.id + ',' + (isActive ? 0 : 1) + ')"><i class="bi ' + (isActive ? 'bi-pause-circle' : 'bi-check-circle') + '"></i> ' + (isActive ? '禁用' : '启用') + '</button>'
             +     '<button class="btn btn-sm btn-outline-danger" onclick="deleteAd(' + item.id + ')"><i class="bi bi-trash"></i> 删除</button>'
             +   '</div>'
             + '</td></tr>';
@@ -1881,16 +1938,17 @@ function saveAd() {
 }
 
 function toggleAdStatus(id, status) {
-    fetch('/admin/ad/' + id + '/status', {
-        method: 'POST',
+    fetch('/admin/ad/' + id, {
+        method: 'PUT',
         headers: authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ status: status })
     })
     .then(function(r) { return r.json(); })
     .then(function(result) {
-        if (result.code === 200) { showToast('操作成功', 'success'); loadAds(); }
-        else { showToast(getMsg(result), 'error'); }
-    });
+        if (result.code === 200) { showToast((status ? '启用' : '停用') + '成功', 'success'); }
+        else { showToast(getMsg(result), 'error'); loadAds(); }
+    })
+    .catch(function() { showToast('网络错误', 'error'); loadAds(); });
 }
 
 function deleteAd(id) {
