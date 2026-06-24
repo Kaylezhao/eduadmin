@@ -5,13 +5,23 @@ namespace app\admin\service;
 
 use app\admin\model\CmsContent;
 use app\admin\model\CmsContentVersion;
+use app\admin\model\CmsChannel;
+use app\admin\model\CmsModel;
 use think\facade\Db;
 
 /**
- * CMS内容服务 — 版本控制 + 工作流引擎
+ * CMS内容服务 — 版本控制 + 工作流引擎 + 业务逻辑
  */
 class ContentService
 {
+    protected ContentProcessorService $contentProcessor;
+    protected HtmlGeneratorService $htmlGenerator;
+
+    public function __construct()
+    {
+        $this->contentProcessor = app(ContentProcessorService::class);
+        $this->htmlGenerator = app(HtmlGeneratorService::class);
+    }
     /** 最大保留版本数 */
     const MAX_VERSIONS = 50;
 
@@ -357,6 +367,193 @@ class ContentService
             }
         } else {
             Db::table($tableName)->insert($extData);
+        }
+    }
+
+    // ===================== 内容创建与更新业务逻辑 =====================
+
+    /**
+     * 准备创建内容的数据
+     */
+    public function prepareCreateData(array $data, int $userId): array
+    {
+        // 自动生成 slug
+        if (empty($data['slug'])) {
+            $data['slug'] = $this->generateSlug($data['title']);
+        }
+
+        // slug 唯一性
+        if (!empty($data['slug'])) {
+            $exists = CmsContent::where('slug', $data['slug'])->find();
+            if ($exists) {
+                $data['slug'] = $data['slug'] . '-' . date('YmdHis');
+            }
+        }
+
+        // 自动从栏目继承 model_id
+        if (empty($data['model_id']) && !empty($data['channel_id'])) {
+            $boundChannel = CmsChannel::find($data['channel_id']);
+            if ($boundChannel && $boundChannel->model_id) {
+                $data['model_id'] = $boundChannel->model_id;
+            }
+        }
+
+        // 设置默认值
+        $data['status']       = $data['status'] ?? CmsContent::STATUS_DRAFT;
+        $data['sort']         = $data['sort'] ?? 0;
+        $data['views']        = 0;
+        $data['created_by']   = $userId;
+
+        // 新增字段处理
+        $data['subtitle']       = $data['subtitle'] ?? '';
+        $data['sub_channel_id'] = (int)($data['sub_channel_id'] ?? 0);
+        $data['mobile_content'] = $data['mobile_content'] ?? '';
+        $data['is_ai_generated']= (int)($data['is_ai_generated'] ?? 0);
+
+        // flags 处理：前端以数组形式提交，后端转为逗号分隔字符串
+        if (isset($data['flags']) && is_array($data['flags'])) {
+            $data['flags'] = implode(',', array_filter($data['flags']));
+        } elseif (!isset($data['flags'])) {
+            $data['flags'] = '';
+        }
+
+        // 内容加工选项
+        $localizeImages = !empty($data['_localize_images']);
+        $cleanLinks     = !empty($data['_clean_links']);
+        unset($data['_localize_images'], $data['_clean_links']);
+
+        // 远程图片本地化
+        if ($localizeImages && !empty($data['content'])) {
+            $data['content'] = $this->contentProcessor->localizeRemoteImages($data['content'], request()->domain());
+        }
+        // 清除非本站链接
+        if ($cleanLinks && !empty($data['content'])) {
+            $data['content'] = $this->contentProcessor->cleanExternalLinks($data['content'], request()->domain());
+        }
+
+        // 发布时设置时间
+        if (!empty($data['status']) && (int)$data['status'] === CmsContent::STATUS_PUBLISHED) {
+            if (empty($data['published_at'])) {
+                $data['published_at'] = date(config('app.datetime_format', 'Y-m-d H:i:s'));
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * 准备更新内容的数据
+     */
+    public function prepareUpdateData(CmsContent $content, array $data, int $userId): array
+    {
+        // slug 自动补全
+        if (isset($data['title']) && empty($data['slug']) && empty($content->slug)) {
+            $data['slug'] = $this->generateSlug($data['title']);
+        }
+
+        // 状态变更时处理发布时间
+        if (isset($data['status'])) {
+            $newStatus = (int)$data['status'];
+            if ($newStatus === CmsContent::STATUS_PUBLISHED && $content->status != CmsContent::STATUS_PUBLISHED) {
+                if (empty($data['published_at']) && empty($content->published_at)) {
+                    $data['published_at'] = date(config('app.datetime_format', 'Y-m-d H:i:s'));
+                }
+            }
+        }
+
+        // 自动从栏目继承 model_id
+        if (empty($data['model_id']) && !empty($data['channel_id'])) {
+            $boundChannel = CmsChannel::find($data['channel_id']);
+            if ($boundChannel && $boundChannel->model_id) {
+                $data['model_id'] = $boundChannel->model_id;
+            }
+        }
+
+        $data['updated_by'] = $userId;
+
+        // flags 处理
+        if (isset($data['flags']) && is_array($data['flags'])) {
+            $data['flags'] = implode(',', array_filter($data['flags']));
+        }
+
+        // 内容加工选项
+        $localizeImages = !empty($data['_localize_images']);
+        $cleanLinks     = !empty($data['_clean_links']);
+        unset($data['_localize_images'], $data['_clean_links']);
+
+        if ($localizeImages && !empty($data['content'])) {
+            $data['content'] = $this->contentProcessor->localizeRemoteImages($data['content'], request()->domain());
+        }
+        if ($cleanLinks && !empty($data['content'])) {
+            $data['content'] = $this->contentProcessor->cleanExternalLinks($data['content'], request()->domain());
+        }
+
+        return $data;
+    }
+
+    /**
+     * 处理内容后置操作（标签、扩展字段、HTML生成）
+     */
+    public function handleContentPostOperations(CmsContent $content, array $data, bool $isNew = false): void
+    {
+        // 处理标签关联
+        $tagNames = $data['tag_ids'] ?? null;
+        if (!empty($tagNames) && is_array($tagNames)) {
+            $this->contentProcessor->syncContentTagsByName($content->id, $tagNames);
+        }
+
+        // 处理自定义字段数据（写入扩展表）
+        if (!empty($data['_field_data'])) {
+            $modelId = $data['model_id'] ?? $content->model_id;
+            if (!empty($modelId)) {
+                $this->contentProcessor->saveExtendData($content->id, (int)$modelId, $data['_field_data']);
+            }
+        }
+
+        // 如果是发布操作，触发 HTML 静态生成
+        if ($content->status === CmsContent::STATUS_PUBLISHED) {
+            $this->triggerHtmlGeneration($content);
+        }
+    }
+
+    /**
+     * 根据标题自动生成 slug
+     */
+    protected function generateSlug(string $title): string
+    {
+        $slug = preg_replace('/[^a-zA-Z0-9\x{4e00}-\x{9fa5}_-]/u', '-', $title);
+        $slug = preg_replace('/-+/', '-', trim($slug, '-'));
+        $slug = mb_substr($slug, 0, 80);
+
+        if (empty($slug)) {
+            $slug = 'content-' . date(config('app.date_format', 'Y-m-d') . 'His');
+        }
+
+        return $slug ?: 'content-' . date(config('app.date_format', 'Y-m-d') . 'His');
+    }
+
+    /**
+     * 触发 HTML 静态生成
+     */
+    protected function triggerHtmlGeneration(CmsContent $content): void
+    {
+        try {
+            $urlMode = \app\admin\model\SystemConfig::getConfigValue('url_mode', 'static');
+            if ($urlMode !== 'static') {
+                return;
+            }
+
+            $updateHomepage = \app\admin\model\SystemConfig::getConfigValue('update_homepage', '1') === '1';
+            $updateChannel = \app\admin\model\SystemConfig::getConfigValue('update_channel', '1') === '1';
+            $updateNeighbors = \app\admin\model\SystemConfig::getConfigValue('update_neighbors', '1') === '1';
+
+            $this->htmlGenerator->onContentPublished($content, [
+                'update_homepage'  => $updateHomepage,
+                'update_channel'   => $updateChannel,
+                'update_neighbors' => $updateNeighbors,
+            ]);
+        } catch (\Throwable $e) {
+            // HTML 生成失败不影响主流程
         }
     }
 }

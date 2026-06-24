@@ -61,18 +61,35 @@ class Cms
         $page     = (int)input('page/d', 1);
         $pageSize = $channel->page_size ?: 12;
 
-        // 查询已发布内容
-        $query = CmsContent::where('channel_id', $channel->id)
-            ->where('status', CmsContent::STATUS_PUBLISHED)
-            ->where('published_at', '<=', date('Y-m-d H:i:s'))
-            ->order('sort', 'asc')
-            ->order('published_at', 'desc')
-            ->order('id', 'desc');
+        // 前台缓存优化（10分钟）
+        $cacheKey = "cms:list:{$channel->slug}:{$page}:{$pageSize}";
+        $cacheResult = Cache::get($cacheKey);
+        
+        if ($cacheResult) {
+            $list = $cacheResult['list'];
+            $contentCount = $cacheResult['total'];
+        } else {
+            // 查询已发布内容
+            $query = CmsContent::where('channel_id', $channel->id)
+                ->where('status', CmsContent::STATUS_PUBLISHED)
+                ->where('published_at', '<=', date('Y-m-d H:i:s'))
+                ->order('sort', 'asc')
+                ->order('published_at', 'desc')
+                ->order('id', 'desc');
 
-        $list = $query->paginate([
-            'list_rows' => $pageSize,
-            'page'      => $page,
-        ]);
+            $list = $query->paginate([
+                'list_rows' => $pageSize,
+                'page'      => $page,
+            ]);
+            
+            $contentCount = $list->total();
+            
+            // 写入缓存（10分钟）
+            Cache::set($cacheKey, [
+                'list' => $list,
+                'total' => $contentCount
+            ], 600);
+        }
 
         // 预加载栏目 slug 以生成 URL
         UrlService::preloadChannels([$channel->id]);
@@ -89,7 +106,14 @@ class Cms
             $children = CmsChannel::where('parent_id', $channel->id)
                 ->where('status', 1)
                 ->select();
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+            // 记录日志但不阻断页面渲染
+            \think\facade\Log::warning('查询子栏目失败: ' . $e->getMessage(), [
+                'channel_id' => $channel->id,
+                'file' => $e->getFile(),
+                'line' => $e->getLine()
+            ]);
+        }
 
         // 内容总数：直接用分页器的 total()，无需额外 COUNT 查询
         $contentCount = $list->total();
@@ -168,25 +192,41 @@ class Cms
             $content->inc('views')->save();
         } catch (\Throwable $e) {}
 
-        // 上下篇
+        // 上下篇（带缓存，30分钟）
         $prevContent = null;
         $nextContent = null;
-        try {
-            $prevContent = CmsContent::where('channel_id', $channel->id)
-                ->where('status', CmsContent::STATUS_PUBLISHED)
-                ->where('id', '<', $content->id)
-                ->order('id', 'desc')
-                ->find();
-            $nextContent = CmsContent::where('channel_id', $channel->id)
-                ->where('status', CmsContent::STATUS_PUBLISHED)
-                ->where('id', '>', $content->id)
-                ->order('id', 'asc')
-                ->find();
-            
-            // 为上下篇生成 URL
-            if ($prevContent) $prevContent->url = UrlService::detail($prevContent);
-            if ($nextContent) $nextContent->url = UrlService::detail($nextContent);
-        } catch (\Throwable $e) {}
+        $navCacheKey = "cms:nav:{$content->id}";
+        $navCache = Cache::get($navCacheKey);
+        
+        if ($navCache) {
+            $prevContent = $navCache['prev'];
+            $nextContent = $navCache['next'];
+        } else {
+            try {
+                $prevContent = CmsContent::where('channel_id', $channel->id)
+                    ->where('status', CmsContent::STATUS_PUBLISHED)
+                    ->where('id', '<', $content->id)
+                    ->order('id', 'desc')
+                    ->find();
+                $nextContent = CmsContent::where('channel_id', $channel->id)
+                    ->where('status', CmsContent::STATUS_PUBLISHED)
+                    ->where('id', '>', $content->id)
+                    ->order('id', 'asc')
+                    ->find();
+                
+                // 为上下篇生成 URL
+                if ($prevContent) $prevContent->url = UrlService::detail($prevContent);
+                if ($nextContent) $nextContent->url = UrlService::detail($nextContent);
+                
+                // 写入缓存
+                Cache::set($navCacheKey, [
+                    'prev' => $prevContent,
+                    'next' => $nextContent
+                ], 1800);
+            } catch (\Throwable $e) {
+                \think\facade\Log::warning('查询上下篇失败: ' . $e->getMessage(), ['content_id' => $content->id]);
+            }
+        }
 
         // 相关文章（同栏目下其他内容）
         $relatedList = [];
@@ -203,7 +243,9 @@ class Cms
                 $rel->url = UrlService::detail($rel);
             }
             unset($rel);
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+            \think\facade\Log::warning('查询相关文章失败: ' . $e->getMessage());
+        }
 
         // 兄弟栏目（侧边栏导航）
         $siblings = [];
@@ -213,7 +255,9 @@ class Cms
                 ->where('is_hidden', 0)
                 ->order('sort', 'asc')
                 ->select();
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+            \think\facade\Log::warning('查询兄弟栏目失败: ' . $e->getMessage());
+        }
 
         // 面包屑
         $breadcrumbs = $this->buildChannelBreadcrumbs($channel);
@@ -221,7 +265,7 @@ class Cms
 
         // SEO：优先用内容自身 SEO 字段，其次用栏目默认值
         $title = $content->seo_title ?: ($content->title . ' - ' . $channel->name);
-        $desc  = $content->seo_description ?: ($content->description ?: strip_tags(mb_substr((string)$content->content, 0, 200)));
+        $desc  = $content->seo_description ?: ($content->description ?: strip_tags(mb_substr($content->content ?? '', 0, 200)));
         $keywords = $content->seo_keywords ?: ($channel->seo_keywords ?: '');
 
         $navCategories = $this->getCachedNavCategories();

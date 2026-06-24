@@ -36,34 +36,45 @@ class Index extends BaseController
     public function dashboardStats()
     {
         $stats = Cache::remember('dashboard:stats', function () {
-            $result = Db::query('
-                SELECT
-                    (SELECT COUNT(*) FROM cms_content WHERE delete_time IS NULL) as articles,
-                    (SELECT COUNT(*) FROM cms_content WHERE status = 2 AND delete_time IS NULL) as published,
-                    (SELECT COUNT(*) FROM cms_content WHERE status IN (0,1) AND delete_time IS NULL) as drafts,
-                    (SELECT COUNT(*) FROM cms_content WHERE COALESCE(published_at, create_time) >= CURDATE() AND delete_time IS NULL) as today_articles,
-                    (SELECT COUNT(*) FROM comment) as comments,
-                    (SELECT COUNT(*) FROM comment WHERE status = 0) as pending_comments,
-                    (SELECT COUNT(*) FROM cms_channel) as categories,
-                    (SELECT COUNT(*) FROM cms_model) as models,
-                    (SELECT COUNT(*) FROM attachment) as attachments,
-                    (SELECT COUNT(*) FROM admin) as admins,
-                    (SELECT COUNT(*) FROM admin WHERE last_login_time >= DATE_SUB(NOW(), INTERVAL 5 MINUTE)) as online
-            ');
-            $row = $result[0] ?? [];
+            // 优化：使用单次查询替代11次子查询
+            $cmsStats = Db::name('cms_content')
+                ->field([
+                    'COUNT(*) as total',
+                    'SUM(status = 2) as published',
+                    'SUM(status IN (0,1)) as drafts',
+                    'SUM(COALESCE(published_at, create_time) >= CURDATE()) as today_articles',
+                    'SUM(status = 1) as pending_articles',
+                ])
+                ->whereNull('delete_time')
+                ->find();
+
+            $commentStats = Db::name('comment')
+                ->field([
+                    'COUNT(*) as total',
+                    'SUM(status = 0) as pending',
+                ])
+                ->find();
+
+            $channelCount = Db::name('cms_channel')->count();
+            $modelCount = Db::name('cms_model')->count();
+            $attachmentCount = Db::name('attachment')->count();
+            $adminCount = Db::name('admin')->count();
+            $onlineCount = Db::name('admin')
+                ->where('last_login_time', '>=', Db::raw('DATE_SUB(NOW(), INTERVAL 5 MINUTE)'))
+                ->count();
 
             return [
-                'articles'         => (int)($row['articles'] ?? 0),
-                'published'        => (int)($row['published'] ?? 0),
-                'drafts'           => (int)($row['drafts'] ?? 0),
-                'today_articles'   => (int)($row['today_articles'] ?? 0),
-                'comments'         => (int)($row['comments'] ?? 0),
-                'pending_comments' => (int)($row['pending_comments'] ?? 0),
-                'categories'       => (int)($row['categories'] ?? 0),
-                'models'           => (int)($row['models'] ?? 0),
-                'attachments'      => (int)($row['attachments'] ?? 0),
-                'admins'           => (int)($row['admins'] ?? 0),
-                'online'           => (int)($row['online'] ?? 0),
+                'articles'         => (int)($cmsStats['total'] ?? 0),
+                'published'        => (int)($cmsStats['published'] ?? 0),
+                'drafts'           => (int)($cmsStats['drafts'] ?? 0),
+                'today_articles'   => (int)($cmsStats['today_articles'] ?? 0),
+                'comments'         => (int)($commentStats['total'] ?? 0),
+                'pending_comments' => (int)($commentStats['pending'] ?? 0),
+                'categories'       => (int)$channelCount,
+                'models'           => (int)$modelCount,
+                'attachments'      => (int)$attachmentCount,
+                'admins'           => (int)$adminCount,
+                'online'           => (int)$onlineCount,
             ];
         }, 60);
 

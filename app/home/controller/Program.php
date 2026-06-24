@@ -32,20 +32,20 @@ class Program
             abort(404, '留学项目栏目不存在');
         }
 
-        // 搜索关键词
-        $keyword = input('keyword', '');
+        // 搜索关键词（XSS防护）
+        $keyword = $this->filterInput('keyword');
         
         // 筛选条件
-        $category = input('category', '');
-        $degreeLevel = input('degree_level', '');
-        $isRecommend = input('is_recommend', '');
-        $isHot = input('is_hot', '');
+        $category = $this->filterInput('category');
+        $degreeLevel = $this->filterInput('degree_level');
+        $isRecommend = $this->filterInput('is_recommend');
+        $isHot = $this->filterInput('is_hot');
         
         // 排序方式
-        $sort = input('sort', 'default');
+        $sort = $this->filterInput('sort', 'default');
         
         // 分页
-        $page = (int)input('page', 1);
+        $page = $this->filterInt('page', 1);
         $pageSize = 12;
 
         // 构建查询

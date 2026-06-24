@@ -8,8 +8,9 @@ use app\admin\model\CmsChannel;
 use app\admin\model\CmsTag;
 use app\admin\model\CmsPostTag;
 use app\admin\model\CmsModel;
-use app\admin\service\HtmlGeneratorService;
+use app\admin\service\ContentService;
 use app\admin\service\ContentProcessorService;
+use app\admin\service\CacheService;
 use think\facade\Db;
 
 /**
@@ -20,12 +21,16 @@ use think\facade\Db;
  */
 class CmsContent extends BaseController
 {
+    protected ContentService $contentService;
     protected ContentProcessorService $contentProcessor;
+    protected CacheService $cacheService;
 
     protected function initialize()
     {
         parent::initialize();
+        $this->contentService = app(ContentService::class);
         $this->contentProcessor = app(ContentProcessorService::class);
+        $this->cacheService = app(CacheService::class);
     }
     /**
      * 内容列表页面
@@ -110,94 +115,37 @@ class CmsContent extends BaseController
     {
         $data = $this->request->post();
 
-        // 验证
-        if (empty($data['title'])) {
-            return $this->error('标题不能为空');
-        }
-        if (empty($data['channel_id'])) {
-            return $this->error('请选择栏目');
+        // 企业级验证器校验
+        $validate = validate(\app\admin\validate\CmsContent::class);
+        if (!$validate->scene('create')->check($data)) {
+            return $this->error($validate->getError());
         }
 
-        // 检查栏目存在
-        $channel = CmsChannel::find($data['channel_id']);
-        if (!$channel || !$channel->status) {
-            return $this->error('所选栏目不存在或已禁用');
+        // 数据库事务保障
+        try {
+            Db::startTrans();
+
+            // 准备数据
+            $data = $this->contentService->prepareCreateData($data, $this->getAdminId());
+
+            $content = CmsContentModel::create($data);
+
+            // 后置处理（标签、扩展字段、HTML生成）
+            $this->contentService->handleContentPostOperations($content, $data, true);
+
+            // 清除内容缓存
+            $this->cacheService->clearContentCache();
+
+            Db::commit();
+
+            $this->log('创建CMS内容', "创建内容《{$data['title']}》(ID:{$content->id})");
+
+            return $this->success($content, '创建成功');
+        } catch (\Exception $e) {
+            Db::rollback();
+            \think\facade\Log::error('创建内容失败: ' . $e->getMessage());
+            return $this->error('创建失败: ' . $e->getMessage());
         }
-
-        // 自动生成 slug
-        if (empty($data['slug'])) {
-            $data['slug'] = $this->generateSlug($data['title']);
-        }
-
-        // slug 唯一性
-        if (!empty($data['slug'])) {
-            $exists = CmsContentModel::where('slug', $data['slug'])->find();
-            if ($exists) {
-                $data['slug'] = $data['slug'] . '-' . date('YmdHis');
-            }
-        }
-
-        // 自动从栏目继承 model_id
-        if (empty($data['model_id']) && !empty($data['channel_id'])) {
-            $boundChannel = CmsChannel::find($data['channel_id']);
-            if ($boundChannel && $boundChannel->model_id) {
-                $data['model_id'] = $boundChannel->model_id;
-            }
-        }
-
-        // 设置默认值
-        $data['status']       = $data['status'] ?? CmsContentModel::STATUS_DRAFT;
-        $data['sort']         = $data['sort'] ?? 0;
-        $data['views']        = 0;
-        $data['created_by']   = $this->getAdminId();
-
-        // 新增字段处理
-        $data['subtitle']       = $data['subtitle'] ?? '';
-        $data['sub_channel_id'] = (int)($data['sub_channel_id'] ?? 0);
-        $data['mobile_content'] = $data['mobile_content'] ?? '';
-        $data['is_ai_generated']= (int)($data['is_ai_generated'] ?? 0);
-
-        // flags 处理：前端以数组形式提交，后端转为逗号分隔字符串
-        if (isset($data['flags']) && is_array($data['flags'])) {
-            $data['flags'] = implode(',', array_filter($data['flags']));
-        } elseif (!isset($data['flags'])) {
-            $data['flags'] = '';
-        }
-
-        // 内容加工选项
-        $localizeImages = !empty($data['_localize_images']);
-        $cleanLinks     = !empty($data['_clean_links']);
-        unset($data['_localize_images'], $data['_clean_links']);
-
-        // 远程图片本地化
-        if ($localizeImages && !empty($data['content'])) {
-            $data['content'] = $this->contentProcessor->localizeRemoteImages($data['content'], $this->request->domain());
-        }
-        // 清除非本站链接
-        if ($cleanLinks && !empty($data['content'])) {
-            $data['content'] = $this->contentProcessor->cleanExternalLinks($data['content'], $this->request->domain());
-        }
-        if (!empty($data['status']) && (int)$data['status'] === CmsContentModel::STATUS_PUBLISHED) {
-            if (empty($data['published_at'])) {
-                $data['published_at'] = date('Y-m-d H:i:s');
-            }
-        }
-
-        $content = CmsContentModel::create($data);
-
-        // 处理标签关联
-        $tagNames = $data['tag_ids'] ?? null;
-        if (!empty($tagNames) && is_array($tagNames)) {
-            $this->contentProcessor->syncContentTagsByName($content->id, $tagNames);
-        }
-        // 处理自定义字段数据（写入扩展表）
-        if (!empty($data['_field_data']) && !empty($data['model_id'])) {
-            $this->contentProcessor->saveExtendData($content->id, (int)$data['model_id'], $data['_field_data']);
-        }
-
-        $this->log('创建CMS内容', "创建内容《{$data['title']}》(ID:{$content->id})");
-
-        return $this->success($content, '创建成功');
     }
 
     /**
@@ -213,71 +161,39 @@ class CmsContent extends BaseController
 
         $data = $this->request->put();
 
-        // 标题验证
-        if (isset($data['title']) && empty($data['title'])) {
-            return $this->error('标题不能为空');
-        }
-
-        // slug 自动补全
-        if (isset($data['title']) && empty($data['slug']) && empty($content->slug)) {
-            $data['slug'] = $this->generateSlug($data['title']);
-        }
-
-        // 状态变更时处理发布时间
-        if (isset($data['status'])) {
-            $newStatus = (int)$data['status'];
-            if ($newStatus === CmsContentModel::STATUS_PUBLISHED && $content->status != CmsContentModel::STATUS_PUBLISHED) {
-                if (empty($data['published_at']) && empty($content->published_at)) {
-                    $data['published_at'] = date('Y-m-d H:i:s');
-                }
+        // 企业级验证器校验
+        if (!empty($data)) {
+            $validate = validate(\app\admin\validate\CmsContent::class);
+            if (!$validate->scene('update')->check($data)) {
+                return $this->error($validate->getError());
             }
         }
 
-        // 自动从栏目继承 model_id
-        if (empty($data['model_id']) && !empty($data['channel_id'])) {
-            $boundChannel = CmsChannel::find($data['channel_id']);
-            if ($boundChannel && $boundChannel->model_id) {
-                $data['model_id'] = $boundChannel->model_id;
-            }
+        // 数据库事务保障
+        try {
+            Db::startTrans();
+
+            // 准备数据
+            $data = $this->contentService->prepareUpdateData($content, $data, $this->getAdminId());
+
+            $content->save($data);
+
+            // 后置处理
+            $this->contentService->handleContentPostOperations($content, $data);
+
+            // 清除内容缓存
+            $this->cacheService->clearContentCache();
+
+            Db::commit();
+
+            $this->log('更新CMS内容', "更新内容《{$content->title}》(ID:{$id})");
+
+            return $this->success($content, '更新成功');
+        } catch (\Exception $e) {
+            Db::rollback();
+            \think\facade\Log::error('更新内容失败: ' . $e->getMessage());
+            return $this->error('更新失败: ' . $e->getMessage());
         }
-
-        $data['updated_by'] = $this->getAdminId();
-
-        // 新增字段 flags 处理（前端数组 → 逗号分隔）
-        if (isset($data['flags']) && is_array($data['flags'])) {
-            $data['flags'] = implode(',', array_filter($data['flags']));
-        }
-
-        // 内容加工选项
-        $localizeImages = !empty($data['_localize_images']);
-        $cleanLinks     = !empty($data['_clean_links']);
-        unset($data['_localize_images'], $data['_clean_links']);
-
-        if ($localizeImages && !empty($data['content'])) {
-            $data['content'] = $this->contentProcessor->localizeRemoteImages($data['content'], $this->request->domain());
-        }
-        if ($cleanLinks && !empty($data['content'])) {
-            $data['content'] = $this->contentProcessor->cleanExternalLinks($data['content'], $this->request->domain());
-        }
-
-        $content->save($data);
-
-        // 处理标签关联
-        $tagNames = $data['tag_ids'] ?? null;
-        if (!empty($tagNames) && is_array($tagNames)) {
-            $this->contentProcessor->syncContentTagsByName($content->id, $tagNames);
-        }
-        // 处理自定义字段数据（更新扩展表）
-        if (isset($data['_field_data'])) {
-            $modelId = $data['model_id'] ?? $content->model_id;
-            if (!empty($modelId)) {
-                $this->contentProcessor->saveExtendData($content->id, (int)$modelId, $data['_field_data']);
-            }
-        }
-
-        $this->log('更新CMS内容', "更新内容《{$content->title}》(ID:{$id})");
-
-        return $this->success($content, '更新成功');
     }
 
     /**
@@ -291,12 +207,26 @@ class CmsContent extends BaseController
             return $this->error('内容不存在');
         }
 
-        $title = $content->title;
-        $content->delete();
+        // 数据库事务保障
+        try {
+            Db::startTrans();
 
-        $this->log('删除CMS内容', "删除内容《{$title}》(ID:{$id})");
+            $title = $content->title;
+            $content->delete();
 
-        return $this->success(null, '删除成功');
+            // 清除内容缓存
+            $this->cacheService->clearContentCache();
+
+            Db::commit();
+
+            $this->log('删除CMS内容', "删除内容《{$title}》(ID:{$id})");
+
+            return $this->success(null, '删除成功');
+        } catch (\Exception $e) {
+            Db::rollback();
+            \think\facade\Log::error('删除内容失败: ' . $e->getMessage());
+            return $this->error('删除失败: ' . $e->getMessage());
+        }
     }
 
     /**
@@ -365,7 +295,7 @@ class CmsContent extends BaseController
 
         // 如果发布操作，触发 HTML 静态生成
         if ($newStatus === CmsContentModel::STATUS_PUBLISHED) {
-            $this->triggerHtmlGeneration($content);
+            $this->contentService->handleContentPostOperations($content, ['status' => $newStatus]);
         }
 
         return $this->success(null, "状态已变更为「{$label}」");
@@ -393,7 +323,7 @@ class CmsContent extends BaseController
         $this->log('发布CMS内容', "发布内容《{$content->title}》(ID:{$id})");
 
         // 触发 HTML 静态生成
-        $this->triggerHtmlGeneration($content);
+        $this->contentService->handleContentPostOperations($content, ['status' => CmsContentModel::STATUS_PUBLISHED]);
 
         return $this->success(null, '发布成功');
     }
@@ -515,45 +445,5 @@ class CmsContent extends BaseController
         return $this->success($tags);
     }
 
-    /**
-     * 根据标题自动生成 slug
-     */
-    protected function generateSlug(string $title): string
-    {
-        $slug = preg_replace('/[^a-zA-Z0-9\x{4e00}-\x{9fa5}_-]/u', '-', $title);
-        $slug = preg_replace('/-+/', '-', trim($slug, '-'));
-        $slug = mb_substr($slug, 0, 80);
 
-        if (empty($slug)) {
-            $slug = 'content-' . date('YmdHis');
-        }
-
-        return $slug ?: 'content-' . date('YmdHis');
-    }
-
-    /**
-     * 触发 HTML 静态生成（发布内容时调用）
-     */
-    protected function triggerHtmlGeneration($content): void
-    {
-        try {
-            $urlMode = \app\admin\model\SystemConfig::getConfigValue('url_mode', 'static');
-            if ($urlMode !== 'static') {
-                return;
-            }
-
-            $updateHomepage = \app\admin\model\SystemConfig::getConfigValue('update_homepage', '1') === '1';
-            $updateChannel = \app\admin\model\SystemConfig::getConfigValue('update_channel', '1') === '1';
-            $updateNeighbors = \app\admin\model\SystemConfig::getConfigValue('update_neighbors', '1') === '1';
-
-            $generator = new HtmlGeneratorService();
-            $generator->onContentPublished($content, [
-                'update_homepage'  => $updateHomepage,
-                'update_channel'   => $updateChannel,
-                'update_neighbors' => $updateNeighbors,
-            ]);
-        } catch (\Throwable $e) {
-            // HTML 生成失败不影响主流程
-        }
-    }
 }

@@ -114,7 +114,7 @@ class UrlConfig extends BaseController
      */
     public function stats()
     {
-        $generator = new HtmlGeneratorService();
+        $generator = app(HtmlGeneratorService::class);
         return $this->success($generator->getStats());
     }
 
@@ -126,7 +126,7 @@ class UrlConfig extends BaseController
         set_time_limit(300);
         
         try {
-            $generator = new HtmlGeneratorService();
+            $generator = app(HtmlGeneratorService::class);
             
             $mode = $this->request->post('generate_mode', 'all');
             $timeBegin = $this->request->post('time_begin', '');
@@ -165,7 +165,7 @@ class UrlConfig extends BaseController
     public function generateHomepage()
     {
         try {
-            $generator = new HtmlGeneratorService();
+            $generator = app(HtmlGeneratorService::class);
             
             $template = $this->request->post('homepage_template', 'index.htm');
             $outputPath = $this->request->post('homepage_path', './index.html');
@@ -199,7 +199,7 @@ class UrlConfig extends BaseController
         set_time_limit(120);
 
         try {
-            $generator = new HtmlGeneratorService();
+            $generator = app(HtmlGeneratorService::class);
 
             if ($channelId > 0) {
                 // 生成指定栏目（含子栏目）
@@ -248,7 +248,7 @@ class UrlConfig extends BaseController
         set_time_limit(300);
 
         try {
-            $generator = new HtmlGeneratorService();
+            $generator = app(HtmlGeneratorService::class);
 
             $filters = [];
             if ($channelId > 0) {
@@ -277,7 +277,7 @@ class UrlConfig extends BaseController
     public function clearHtml()
     {
         try {
-            $generator = new HtmlGeneratorService();
+            $generator = app(HtmlGeneratorService::class);
             $generator->clearAll();
 
             $this->log('清除HTML缓存', '已清除所有静态文件');
@@ -293,7 +293,7 @@ class UrlConfig extends BaseController
     public function generateSitemap()
     {
         try {
-            $service = new SitemapService();
+            $service = app(SitemapService::class);
             $path = $service->generate();
 
             $this->log('生成Sitemap', "已生成: {$path}");

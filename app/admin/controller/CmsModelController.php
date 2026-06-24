@@ -18,7 +18,7 @@ class CmsModelController extends BaseController
     public function initialize()
     {
         parent::initialize();
-        $this->builderService = new ModelBuilderService();
+        $this->builderService = app(ModelBuilderService::class);
     }
 
     /**

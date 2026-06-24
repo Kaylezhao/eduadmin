@@ -36,14 +36,14 @@ class Country
         // 获取国家模型
         $model = CmsModel::where('slug', 'country')->find();
 
-        // 搜索关键词
-        $keyword = input('keyword', '');
+        // 搜索关键词（XSS防护）
+        $keyword = $this->filterInput('keyword');
 
         // 筛选
-        $isHot = input('is_hot', '');
+        $isHot = $this->filterInput('is_hot');
 
         // 分页
-        $page = (int)input('page', 1);
+        $page = $this->filterInt('page', 1);
         $pageSize = 12;
 
         // 构建查询

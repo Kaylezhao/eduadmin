@@ -15,6 +15,22 @@ use think\facade\View;
 trait CommonTrait
 {
     /**
+     * 安全过滤输入参数（防XSS）
+     */
+    protected function filterInput(string $key, string $default = ''): string
+    {
+        return htmlspecialchars(input($key, $default), ENT_QUOTES, 'UTF-8');
+    }
+
+    /**
+     * 安全过滤整数输入
+     */
+    protected function filterInt(string $key, int $default = 0): int
+    {
+        return (int)input($key, $default);
+    }
+
+    /**
      * 获取站点配置值（优先从模型缓存读取）
      */
     protected function getConfig(string $code, string $default = ''): string
@@ -24,13 +40,16 @@ trait CommonTrait
             if (!empty($cache) && isset($cache[$code])) {
                 return (string)$cache[$code];
             }
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+            \think\facade\Log::warning('读取配置缓存失败: ' . $e->getMessage());
+        }
 
         // 缓存未命中时回退到单条查询
         try {
             $value = SystemConfig::getConfigValue($code);
             return $value !== null ? (string)$value : $default;
         } catch (\Throwable $e) {
+            \think\facade\Log::error('读取配置失败: ' . $e->getMessage(), ['code' => $code]);
             return $default;
         }
     }
@@ -51,7 +70,9 @@ trait CommonTrait
                 }
                 return $result;
             }
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+            \think\facade\Log::warning('读取配置缓存失败: ' . $e->getMessage());
+        }
 
         // 缓存未命中时回退到批量DB查询
         try {
@@ -59,6 +80,7 @@ trait CommonTrait
                 ->whereIn('code', $codes)
                 ->column('value', 'code');
         } catch (\Throwable $e) {
+            \think\facade\Log::error('批量读取配置失败: ' . $e->getMessage());
             $rows = [];
         }
         $result = [];

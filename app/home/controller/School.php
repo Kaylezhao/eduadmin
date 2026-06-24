@@ -39,19 +39,19 @@ class School
             abort(404, '院校模型不存在');
         }
 
-        // 搜索关键词
-        $keyword = input('keyword', '');
+        // 搜索关键词（XSS防护）
+        $keyword = $this->filterInput('keyword');
         
         // 筛选条件
-        $countryId = input('country_id', '');
-        $isRecommend = input('is_recommend', '');
-        $isHot = input('is_hot', '');
+        $countryId = $this->filterInput('country_id');
+        $isRecommend = $this->filterInput('is_recommend');
+        $isHot = $this->filterInput('is_hot');
         
         // 排序方式
-        $sort = input('sort', 'default'); // default, ranking, name, established
+        $sort = $this->filterInput('sort', 'default'); // default, ranking, name, established
         
         // 分页
-        $page = (int)input('page', 1);
+        $page = $this->filterInt('page', 1);
         $pageSize = 12;
 
         // 构建查询

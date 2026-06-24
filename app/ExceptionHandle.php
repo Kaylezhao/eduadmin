@@ -9,6 +9,7 @@ use think\exception\HttpResponseException;
 use think\exception\ValidateException;
 use think\Response;
 use Throwable;
+use app\admin\exception\CmsException;
 
 /**
  * 应用异常处理类
@@ -50,6 +51,19 @@ class ExceptionHandle extends Handle
      */
     public function render($request, Throwable $e): Response
     {
+        // 处理CMS业务异常
+        if ($e instanceof CmsException) {
+            // 记录CMS异常日志（包含上下文信息）
+            \think\facade\Log::error($e->getLogMessage());
+            
+            return json([
+                'code' => 0,
+                'message' => $e->getMessage(),
+                'data' => null,
+                'error_code' => $e->getCode(),
+            ]);
+        }
+
         // API 请求返回 JSON 格式错误
         $path = $request->pathinfo();
         if (str_starts_with($path, 'admin/') || str_starts_with($request->url(), '/api/')) {

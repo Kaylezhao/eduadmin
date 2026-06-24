@@ -36,4 +36,16 @@ return [
     // JWT密钥 - 必须通过 .env 文件配置 JWT_SECRET，不提供任何默认值以确保安全
     // 生产环境强制要求：长度 >= 32 位的随机字符串，AuthService 构造函数会校验
     'jwt_secret'       => env('JWT_SECRET', ''),
+
+    // ==================== CMS 配置 ====================
+    // 默认分页大小
+    'default_page_size' => env('CMS_DEFAULT_PAGE_SIZE', 12),
+    
+    // 日期时间格式
+    'datetime_format'   => 'Y-m-d H:i:s',
+    'date_format'       => 'Y-m-d',
+    
+    // HTML 静态生成配置
+    'html_output_dir'   => 'html',
+    'url_html_suffix'   => '.html',
 ];

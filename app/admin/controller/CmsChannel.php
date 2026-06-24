@@ -5,6 +5,7 @@ namespace app\admin\controller;
 
 use app\admin\model\CmsChannel as CmsChannelModel;
 use app\admin\model\CmsContent;
+use app\admin\service\CacheService;
 use think\facade\Db;
 
 /**
@@ -14,6 +15,13 @@ use think\facade\Db;
  */
 class CmsChannel extends BaseController
 {
+    protected CacheService $cacheService;
+
+    protected function initialize()
+    {
+        parent::initialize();
+        $this->cacheService = app(CacheService::class);
+    }
     /**
      * 栏目管理页面
      */
@@ -27,7 +35,8 @@ class CmsChannel extends BaseController
      */
     public function tree()
     {
-        $tree = CmsChannelModel::getTree();
+        // 使用缓存，减少数据库查询
+        $tree = $this->cacheService->getChannelTree();
         return $this->success($tree);
     }
 
@@ -64,7 +73,8 @@ class CmsChannel extends BaseController
      */
     public function options()
     {
-        $tree = CmsChannelModel::getTree();
+        // 使用缓存
+        $tree = $this->cacheService->getChannelTree();
         $flat = $this->flattenTree($tree);
         return $this->success($flat);
     }
@@ -90,26 +100,10 @@ class CmsChannel extends BaseController
     {
         $data = $this->request->post();
 
-        // 基本验证
-        if (empty($data['name'])) {
-            return $this->error('栏目名称不能为空');
-        }
-        if (empty($data['slug'])) {
-            return $this->error('URL别名不能为空');
-        }
-        if (!preg_match('/^[a-zA-Z0-9_-]+$/', $data['slug'])) {
-            return $this->error('URL别名只能包含字母、数字、下划线和短横线');
-        }
-
-        // slug 全局唯一性
-        $exists = CmsChannelModel::where('slug', $data['slug'])->find();
-        if ($exists) {
-            return $this->error('URL别名已存在，请使用其他别名');
-        }
-
-        // 父级自引用检查
-        if (!empty($data['parent_id']) && $data['parent_id'] == ($data['id'] ?? 0)) {
-            return $this->error('不能将自己设为父栏目');
+        // 企业级验证器校验
+        $validate = validate(\app\admin\validate\CmsChannel::class);
+        if (!$validate->scene('create')->check($data)) {
+            return $this->error($validate->getError());
         }
 
         // 设置默认值
@@ -117,11 +111,14 @@ class CmsChannel extends BaseController
         $data['sort']      = $data['sort'] ?? 0;
         $data['type']      = $data['type'] ?? 'article';
         $data['is_hidden'] = $data['is_hidden'] ?? 0;
-        $data['page_size'] = $data['page_size'] ?? 12;
+        $data['page_size'] = $data['page_size'] ?? config('app.default_page_size', 12);
         $data['parent_id'] = $data['parent_id'] ?? 0;
         $data['model_id']  = $data['model_id'] ?? 0;
 
         $channel = CmsChannelModel::create($data);
+
+        // 清除栏目缓存
+        $this->cacheService->clearChannelCache();
 
         $this->log('创建CMS栏目', "创建栏目《{$data['name']}》(ID:{$channel->id})");
 
@@ -171,7 +168,10 @@ class CmsChannel extends BaseController
         }
 
         $channel->save($data);
-
+        
+        // 清除栏目缓存
+        $this->cacheService->clearChannelCache();
+        
         $this->log('更新CMS栏目', "更新栏目《{$channel->name}》(ID:{$id})");
 
         return $this->success($channel, '更新成功');
@@ -203,6 +203,9 @@ class CmsChannel extends BaseController
         $name = $channel->name;
         $channel->delete();
 
+        // 清除栏目缓存
+        $this->cacheService->clearChannelCache();
+
         $this->log('删除CMS栏目', "删除栏目《{$name}》(ID:{$id})");
 
         return $this->success(null, '删除成功');
@@ -222,6 +225,9 @@ class CmsChannel extends BaseController
         $status = $this->request->post('status', 0);
         $channel->status = (int)$status;
         $channel->save();
+
+        // 清除栏目缓存
+        $this->cacheService->clearChannelCache();
 
         $statusText = $status == 1 ? '启用' : '禁用';
         $this->log('修改CMS栏目状态', "{$statusText}栏目《{$channel->name}》(ID:{$id})");

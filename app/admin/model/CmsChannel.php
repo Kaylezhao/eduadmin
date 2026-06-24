@@ -83,14 +83,36 @@ class CmsChannel extends Model
 
     /**
      * 获取所有子栏目ID（含自身）
+     * 优化：使用闭包查询替代递归，避免N+1问题
      */
     public static function getChildIds(int $parentId): array
     {
         $ids = [$parentId];
-        $children = self::where('parent_id', $parentId)->column('id');
-        foreach ($children as $childId) {
-            $ids = array_merge($ids, self::getChildIds($childId));
+        $allChildren = self::where('status', 1)->column('id', 'parent_id');
+        
+        // 构建树形映射
+        $treeMap = [];
+        foreach ($allChildren as $pid => $cid) {
+            if (!isset($treeMap[$pid])) {
+                $treeMap[$pid] = [];
+            }
+            $treeMap[$pid][] = $cid;
         }
+        
+        // 广度优先遍历
+        $queue = [$parentId];
+        while (!empty($queue)) {
+            $current = array_shift($queue);
+            if (isset($treeMap[$current])) {
+                foreach ($treeMap[$current] as $childId) {
+                    if (!in_array($childId, $ids)) {
+                        $ids[] = $childId;
+                        $queue[] = $childId;
+                    }
+                }
+            }
+        }
+        
         return $ids;
     }
 

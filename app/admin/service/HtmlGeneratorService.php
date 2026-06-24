@@ -154,7 +154,7 @@ class HtmlGeneratorService
                 ->where('status', CmsContent::STATUS_PUBLISHED)
                 ->count();
 
-            $pageSize = $customPageSize > 0 ? $customPageSize : ($channel->page_size ?: 12);
+            $pageSize = $customPageSize > 0 ? $customPageSize : ($channel->page_size ?: config('app.default_page_size', 12));
             $totalPages = max(1, (int)ceil($totalCount / $pageSize));
 
             $success = true;
